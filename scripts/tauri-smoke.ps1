@@ -116,7 +116,7 @@ try {
         }
         Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 ExpenseOwl.exe'
         Log "主程序: $($script:MainExe)"
-        $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl.exe'
+        $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl-svc.exe'
         Log "sidecar 同目录文件存在: $(Test-Path $script:SidecarPath)（$($script:SidecarPath)）"
         Assert (Test-Path $script:SidecarPath) '安装目录里没有 sidecar expenseowl.exe'
         $wv = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
@@ -250,8 +250,12 @@ public static class WinClose {
     } else {
         Log "未找到壳内 pilot.log（$pilotLog），壳可能未跑到 setup"
     }
-    Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if ($script:MainExe) {
+        $installDir = Split-Path $script:MainExe
+        Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and $_.Path.StartsWith($installDir) } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+    }
     Log '已清理进程'
 }
 exit $exitCode

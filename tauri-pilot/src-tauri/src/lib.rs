@@ -124,7 +124,7 @@ pub fn run() {
             let listen = format!("127.0.0.1:{port}");
             let sidecar = app
                 .shell()
-                .sidecar("expenseowl")
+                .sidecar("expenseowl-svc")
                 .expect("sidecar 'expenseowl' not configured")
                 .args([
                     "-config",
