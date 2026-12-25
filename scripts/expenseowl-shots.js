@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 5) 总览汇总页
     await goHash('#/overview');
-    await waitAnyText(['房租', '工资到账']);
+    await waitText('Expense Breakdown');
     await sleep(1200);
     await shot('04-总览汇总.png');
 
