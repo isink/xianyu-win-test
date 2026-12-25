@@ -125,11 +125,18 @@ try {
     Step '启动壳并等主窗口（超时 90s）' {
         Start-Process -FilePath $script:MainExe
         $deadline = (Get-Date).AddSeconds(90)
+        $tick = 0
         while ((Get-Date) -lt $deadline -and $script:Hwnd -eq [IntPtr]::Zero) {
             Start-Sleep -Seconds 2
             $proc = Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue |
                     Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
             if ($proc) { $script:Hwnd = $proc.MainWindowHandle }
+            $tick++
+            if ($tick % 5 -eq 0) {
+                $any = Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue
+                $svcAny = Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue
+                Log ("诊断: 壳进程数={0}，sidecar 进程数={1}" -f @($any).Count, @($svcAny).Count)
+            }
         }
         Assert ($script:Hwnd -ne [IntPtr]::Zero) '90 秒内主窗口未出现'
         [void][WinCapT]::ShowWindowAsync($script:Hwnd, 3)
@@ -181,12 +188,40 @@ try {
         Save-WindowScreenshot -Hwnd $script:Hwnd -OutPath $ShotPath
     }
 
-    Log '=== Tauri 壳冒烟通过 ✅（装得上、起得来、sidecar 在跑、界面渲染） ==='
+    Step '关主窗口后 sidecar 应退出（超时 20s）' {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WinClose {
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+}
+'@
+        [void][WinClose]::PostMessage($script:Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)  # WM_CLOSE
+        $deadline = (Get-Date).AddSeconds(20)
+        $gone = $false
+        while ((Get-Date) -lt $deadline -and -not $gone) {
+            Start-Sleep -Seconds 2
+            if (-not (Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue)) { $gone = $true }
+        }
+        Assert ($gone) '关窗 20 秒后 sidecar 仍在运行（壳退出未带走服务）'
+        Log 'sidecar 已随关窗退出'
+    }
+
+    Log '=== Tauri 壳冒烟通过 ✅（装得上、起得来、sidecar 在跑、界面渲染、关窗停服） ==='
     $exitCode = 0
 } catch {
     Log ("=== Tauri 壳冒烟失败 ❌ 卡在第 {0} 步附近: {1}" -f $script:StepNo, $_.Exception.Message)
     $exitCode = 1
 } finally {
+    $pilotLog = Join-Path $env:TEMP 'expenseowl-pilot.log'
+    if (Test-Path $pilotLog) {
+        Copy-Item $pilotLog (Join-Path $ArtifactDir 'pilot.log') -Force
+        Log '--- 壳内 pilot.log ---'
+        Get-Content $pilotLog -ErrorAction SilentlyContinue | ForEach-Object { Log $_ }
+        Log '--- pilot.log 结束 ---'
+    } else {
+        Log "未找到壳内 pilot.log（$pilotLog），壳可能未跑到 setup"
+    }
     Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Log '已清理进程'

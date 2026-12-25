@@ -20,6 +20,27 @@ fn log(msg: &str) {
     println!("[pilot] {msg}");
     use std::io::Write as _;
     let _ = std::io::stdout().flush();
+    // 同步落一份到 %TEMP%/expenseowl-pilot.log：Windows release 是 GUI 子系统、
+    // 没有控制台，云机冒烟只能靠这个文件定位壳内问题。
+    let path = std::env::temp_dir().join("expenseowl-pilot.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "[pilot] {msg}");
+    }
+}
+
+fn kill_sidecar(app: &tauri::AppHandle, why: &str) {
+    log(&format!("kill_sidecar called ({why})"));
+    match app.try_state::<SidecarState>() {
+        Some(state) => {
+            let taken = state.0.lock().unwrap().take();
+            log(&format!("state found, child present: {}", taken.is_some()));
+            if let Some(child) = taken {
+                log(&format!("killing sidecar ({why})"));
+                let _ = child.kill();
+            }
+        }
+        None => log("state NOT found in kill_sidecar"),
+    }
 }
 
 /// 探测可用端口：优先 8080，顺延到 8090，最后让系统分配。
@@ -66,7 +87,7 @@ fn health_ok(port: u16) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .manage(SidecarState(Mutex::new(None)))
         .setup(|app| {
@@ -105,6 +126,9 @@ pub fn run() {
             // 保存 child 以便关窗时 kill
             if let Some(state) = handle.try_state::<SidecarState>() {
                 *state.0.lock().unwrap() = Some(child);
+                log("sidecar child stored in state");
+            } else {
+                log("WARNING: SidecarState not found at setup");
             }
 
             // 转发 sidecar 输出到壳日志（首启 setup_token 会出现在这里）
@@ -150,16 +174,24 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { .. } = event {
+                log(&format!("CloseRequested on window '{}'", window.label()));
                 if window.label() == "main" {
-                    if let Some(state) = window.try_state::<SidecarState>() {
-                        if let Some(child) = state.0.lock().unwrap().take() {
-                            log("main window closing, killing sidecar");
-                            let _ = child.kill();
-                        }
-                    }
+                    kill_sidecar(window.app_handle(), "window CloseRequested");
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|handle, event| {
+        // 兜底：应用退出事件（关窗/退出菜单/系统关机）统一再 kill 一次
+        match event {
+            tauri::RunEvent::ExitRequested { .. } => log("RunEvent::ExitRequested seen"),
+            tauri::RunEvent::Exit => {
+                log("RunEvent::Exit seen");
+                kill_sidecar(handle, "RunEvent::Exit");
+            }
+            _ => {}
+        }
+    });
 }
