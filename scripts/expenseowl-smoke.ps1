@@ -15,7 +15,7 @@ param(
     [string]$ExePath       = (Join-Path $PSScriptRoot '..\files\expenseowl-win64.exe'),
     # 自编译 exe 的预期 SHA256（与制作记录 §10 一致）。重新编译 exe 后必须同步更新这里，
     # 否则冒烟会在第 0 步因哈希不符失败——这是故意的，防止推错文件上仓。
-    [string]$ExpectedSha256 = 'f062e54f938621e34b3ef3205c9bcb612d1532831a5d57f9321c591890e610d6',
+    [string]$ExpectedSha256 = '3e4e6bdd1a2a75a4add798a90322f5caec099253549bad4db419d20b085b5670',
     [string]$ArtifactDir   = (Join-Path $PSScriptRoot '..\artifacts\expenseowl'),
     [int]$Port             = 8080
 )

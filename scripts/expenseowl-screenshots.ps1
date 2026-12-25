@@ -10,7 +10,7 @@
 [CmdletBinding()]
 param(
     [string]$ExePath        = (Join-Path $PSScriptRoot '..\files\expenseowl-win64.exe'),
-    [string]$ExpectedSha256 = 'f062e54f938621e34b3ef3205c9bcb612d1532831a5d57f9321c591890e610d6',
+    [string]$ExpectedSha256 = '3e4e6bdd1a2a75a4add798a90322f5caec099253549bad4db419d20b085b5670',
     [string]$ReceiptPath    = (Join-Path $PSScriptRoot '..\files\receipt.png'),
     [string]$ShotsJs        = (Join-Path $PSScriptRoot 'expenseowl-shots.js'),
     [string]$ArtifactDir    = (Join-Path $PSScriptRoot '..\artifacts\screenshots'),
