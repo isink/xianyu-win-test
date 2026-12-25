@@ -292,9 +292,34 @@ try {
             $okBtn = Find-ByName $items @('OK')
             Assert ($null -ne $okBtn) '密码页没找到 OK 按钮'
             Click-Item $okBtn
-            $after = Wait-ForNames @('Create new file','Create a file','Create file','Get started','Open file','Budget','Upload file') 90 '设密码后的文件层界面'
-            Assert ($null -ne $after) '设完服务器密码后未进入文件层'
-            Log '服务器密码已设，进入文件层'
+            # 第 2 轮实测：设完密码不直接进文件层，而是先到「Sign in to this
+            # Actual instance」登录页（一个 Password 框 + Sign in 按钮），要用
+            # 刚设的密码再登录一次。用状态循环处理：见登录页就登录，见文件层就停。
+            $deadline = (Get-Date).AddSeconds(150)
+            $inFileLayer = $false
+            while ((Get-Date) -lt $deadline -and -not $inFileLayer) {
+                Start-Sleep -Seconds 3
+                $items = Get-UiTree
+                $fileHit = $items | Where-Object { $_.Name -like '*Create new file*' -or $_.Name -like '*Create a file*' -or $_.Name -like '*Get started*' -or $_.Name -like '*Upload file*' -or $_.Name -eq 'Budget' } | Select-Object -First 1
+                if ($fileHit) { $inFileLayer = $true; Log "已进入文件层（标志控件 '$($fileHit.Name)'）"; break }
+                $signInBtn = $items | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Sign in' } | Select-Object -First 1
+                $signInPw  = $items | Where-Object { $_.Type -eq 'Edit' -and $_.Name -eq 'Password' } | Select-Object -First 1
+                if ($signInBtn -and $signInPw) {
+                    Log '检测到实例登录页，填密码并点 Sign in'
+                    try {
+                        $vp = $signInPw.El.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+                        $vp.SetValue('Test1234!')
+                    } catch {
+                        [WinGui]::ClickAt($signInPw.X + 40, $signInPw.Y + [int]($signInPw.H/2))
+                        [System.Windows.Forms.SendKeys]::SendWait('Test1234!')
+                    }
+                    Start-Sleep -Seconds 1
+                    Click-Item $signInBtn
+                    Start-Sleep -Seconds 5
+                }
+            }
+            Assert $inFileLayer '设密码+登录后 150s 内仍未进入文件层'
+            Log '服务器密码已设并完成实例登录，进入文件层'
         }
         $items = Get-UiTree
         $create = Find-ByName $items @('Create new file','Create a new file','Create a new budget','Create file','New file','Get started')

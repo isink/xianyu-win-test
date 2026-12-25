@@ -1,0 +1,79 @@
+[15:18:24] === STEP 1: 下载并校验官方安装包 ===
+[15:18:27] 下载+校验通过（135022442 字节）
+[15:18:27] --- STEP 1 OK ---
+[15:18:27] === STEP 2: 静默安装并定位主程序 ===
+[15:18:51] 安装器退出码: 0
+[15:18:51] 主程序: C:\Users\runneradmin\AppData\Local\Programs\desktop-electron\Actual.exe
+[15:18:51] --- STEP 2 OK ---
+[15:18:51] === STEP 3: 启动并等首启配置页 ===
+[15:19:03] 主窗口句柄: 131444
+[15:19:03] --- STEP 3 OK ---
+[15:19:04] --- UIA 清单 [首启配置页]：共 9 个后代控件 ---
+[15:19:04]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:19:04] 截图已存: step0-config.png
+[15:19:04] === FLOW 1: 点击 Start 启动内置服务器（默认 localhost:5007） ===
+[15:19:04] 已 Invoke 点击 'Start'
+[15:19:07] 等到了 [服务器启动后的下一层界面]：控件 'Welcome to Actual!'
+[15:19:08] 5007 端口监听: True
+[15:19:08] --- FLOW 1 REACHED ---
+[15:19:08] 截图已存: step1-after-start.png
+[15:19:08] --- UIA 清单 [Start 之后]：共 26 个后代控件 ---
+[15:19:08]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:19:08]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:19:08]   [Text] 'Welcome to Actual!' aid='' @(287,199) 450x50
+[15:19:08]   [Text] 'Actual is a super fast privacy-focused app for managing your finances. To secure your data, you'll need to set a password for your server.' aid='' @(287,270) 424x69
+[15:19:08]   [Text] 'Consider opening ' aid='' @(287,357) 139x21
+[15:19:08]   [Hyperlink] 'our tour' aid='' @(425,357) 61x21
+[15:19:08]   [Text] ' in a new tab for some guidance on what to do when you've set your password.' aid='' @(287,357) 441x45
+[15:19:08]   [Edit] 'Password' aid='' @(287,433) 450x40
+[15:19:08]   [Edit] 'Confirm password' aid='' @(287,482) 450x40
+[15:19:08]   [CheckBox] 'Show password' aid='' @(291,548) 13x14
+[15:19:08]   [Button] 'Try Demo' aid='react-aria9848768067-_r_a_' @(602,541) 80x30
+[15:19:08]   [Button] 'OK' aid='react-aria9848768067-_r_c_' @(696,541) 41x29
+[15:19:08]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:19:08]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:19:08]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:19:08]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:19:08] === FLOW 2: 新建账本文件（先过服务器密码页，再建文件） ===
+[15:19:08] 检测到服务器密码页，给两个密码框填同一测试密码
+[15:19:09] 已 Invoke 点击 'OK'
+[15:20:40] 等待超时（90s）未见 [设密码后的文件层界面] 候选: Create new file / Create a file / Create file / Get started / Open file / Budget / Upload file
+[15:20:40] --- FLOW 2 BLOCKED: 断言失败: 设完服务器密码后未进入文件层 ---
+[15:20:40] 截图已存: step2-file.png
+[15:20:40] --- UIA 清单 [文件层之后]：共 19 个后代控件 ---
+[15:20:40]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:20:40]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:20:40]   [Text] 'Sign in to this Actual instance' aid='' @(287,288) 450x99
+[15:20:40]   [Edit] 'Password' aid='' @(287,411) 267x40
+[15:20:40]   [Button] 'Sign in' aid='react-aria9848768067-_r_e_' @(567,411) 170x40
+[15:20:40]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:20:40]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:20:40]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:20:40]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:20:40] === FLOW 3: 设置页切换语言为简体中文 ===
+[15:20:40] --- FLOW 3 BLOCKED: 断言失败: 主界面没找到 Settings 入口 ---
+[15:20:40] 截图已存: step3-language.png
+[15:20:40] --- UIA 清单 [语言切换后]：共 19 个后代控件 ---
+[15:20:40]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:20:40]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:20:40]   [Text] 'Sign in to this Actual instance' aid='' @(287,288) 450x99
+[15:20:40]   [Edit] 'Password' aid='' @(287,411) 267x40
+[15:20:40]   [Button] 'Sign in' aid='react-aria9848768067-_r_e_' @(567,411) 170x40
+[15:20:40]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:20:40]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:20:40]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:20:40]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:20:40] === FLOW 4: 新建账户（中文名） ===
+[15:20:40] --- FLOW 4 BLOCKED: 断言失败: 没找到新建账户入口 ---
+[15:20:40] 截图已存: step4-account.png
+[15:20:40] === FLOW 5: 记一笔中文支出（午餐 25） ===
+[15:20:40] --- FLOW 5 BLOCKED: 断言失败: 没找到 Add transaction 入口（可能需先点进账户页） ---
+[15:20:41] 截图已存: step5-transaction.png
+[15:20:41] === FLOW 6: 打开预算页 ===
+[15:20:41] --- FLOW 6 BLOCKED: 断言失败: 导航里没找到 Budget ---
+[15:20:41] 截图已存: step6-budget.png
+[15:20:41] === FLOW 7: 打开报表页 ===
+[15:20:41] --- FLOW 7 BLOCKED: 断言失败: 导航里没找到 Reports ---
+[15:20:41] 截图已存: step7-reports.png
+[15:20:41] === GUI 流程补验汇总：到达 FLOW 1 / 7（1=Start 2=建文件/主界面 3=语言 4=账户 5=记账 6=预算 7=报表） ===
+[15:20:41] 已清理 Actual 进程（runner 随后销毁）
