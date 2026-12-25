@@ -1,0 +1,33 @@
+# ExpenseOwl Windows 真机冒烟测试
+# 在 GitHub Actions 的 windows-latest（真 Windows Server 2025）上启动仓库内的
+# expenseowl-win64.exe，走完首启 + 记账 + 导出全流程 HTTP 断言。
+# 触发：手动（workflow_dispatch）。结果：Actions 运行页 → Artifacts 下载
+# expenseowl-smoke 日志包（smoke-results.log / server 日志 / transactions.csv）。
+name: ExpenseOwl Smoke (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run ExpenseOwl smoke test
+        shell: pwsh
+        run: ./scripts/expenseowl-smoke.ps1
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: expenseowl-smoke-${{ github.run_number }}
+          path: artifacts/expenseowl/
+          if-no-files-found: warn
+          retention-days: 30

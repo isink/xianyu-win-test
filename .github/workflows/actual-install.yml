@@ -1,0 +1,37 @@
+# Actual Budget 官方 Windows 安装包真机首道筛
+# 在 windows-latest 上：下载官方 v26.12.0 安装包 → 校验 SHA256 → 静默安装 →
+# 启动主程序 → 等主窗口出现 → UIA/PrintWindow 截主界面图。
+# 断言口径只有三条：装得上、起得来、主界面渲染出来。最终视觉验收仍需真桌面复核。
+#
+# 已知限制（脚本里同步注明）：runner 桌面分辨率固定 1024x768、无真实 GPU
+# （Electron 软件渲染）、Server 2025 而非桌面版 Win11。
+# 触发：手动（workflow_dispatch）。结果：Actions 运行页 → Artifacts 下载
+# actual-install 日志包（main-window.png / install-results.log）。
+name: Actual Install (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install and launch Actual Budget v26.12.0
+        shell: pwsh
+        run: ./scripts/actual-install.ps1
+
+      - name: Upload install artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-install-${{ github.run_number }}
+          path: artifacts/actual/
+          if-no-files-found: warn
+          retention-days: 30
