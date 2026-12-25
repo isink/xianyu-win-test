@@ -1,0 +1,97 @@
+[15:21:44] === STEP 1: 下载并校验官方安装包 ===
+[15:21:46] 下载+校验通过（135022442 字节）
+[15:21:46] --- STEP 1 OK ---
+[15:21:46] === STEP 2: 静默安装并定位主程序 ===
+[15:22:04] 安装器退出码: 0
+[15:22:05] 主程序: C:\Users\runneradmin\AppData\Local\Programs\desktop-electron\Actual.exe
+[15:22:05] --- STEP 2 OK ---
+[15:22:05] === STEP 3: 启动并等首启配置页 ===
+[15:22:17] 主窗口句柄: 131532
+[15:22:17] --- STEP 3 OK ---
+[15:22:17] --- UIA 清单 [首启配置页]：共 9 个后代控件 ---
+[15:22:17]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:22:18] 截图已存: step0-config.png
+[15:22:18] === FLOW 1: 点击 Start 启动内置服务器（默认 localhost:5007） ===
+[15:22:18] 已 Invoke 点击 'Start'
+[15:22:21] 等到了 [服务器启动后的下一层界面]：控件 'Welcome to Actual!'
+[15:22:21] 5007 端口监听: True
+[15:22:21] --- FLOW 1 REACHED ---
+[15:22:21] 截图已存: step1-after-start.png
+[15:22:21] --- UIA 清单 [Start 之后]：共 26 个后代控件 ---
+[15:22:21]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:22:21]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:22:21]   [Text] 'Welcome to Actual!' aid='' @(287,199) 450x50
+[15:22:21]   [Text] 'Actual is a super fast privacy-focused app for managing your finances. To secure your data, you'll need to set a password for your server.' aid='' @(287,270) 424x69
+[15:22:21]   [Text] 'Consider opening ' aid='' @(287,357) 139x21
+[15:22:21]   [Hyperlink] 'our tour' aid='' @(425,357) 61x21
+[15:22:21]   [Text] ' in a new tab for some guidance on what to do when you've set your password.' aid='' @(287,357) 441x45
+[15:22:21]   [Edit] 'Password' aid='' @(287,433) 450x40
+[15:22:21]   [Edit] 'Confirm password' aid='' @(287,482) 450x40
+[15:22:22]   [CheckBox] 'Show password' aid='' @(291,548) 13x14
+[15:22:22]   [Button] 'Try Demo' aid='react-aria2610827626-_r_a_' @(602,541) 80x30
+[15:22:22]   [Button] 'OK' aid='react-aria2610827626-_r_c_' @(696,541) 41x29
+[15:22:22]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:22:22]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:22:22]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:22:22]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:22:22] === FLOW 2: 新建账本文件（先过服务器密码页，再建文件） ===
+[15:22:22] 检测到服务器密码页，给两个密码框填同一测试密码
+[15:22:23] 已 Invoke 点击 'OK'
+[15:22:26] 检测到实例登录页，填密码并点 Sign in
+[15:22:27] 已 Invoke 点击 'Sign in'
+[15:24:55] --- FLOW 2 BLOCKED: 断言失败: 设密码+登录后 150s 内仍未进入文件层 ---
+[15:24:55] 截图已存: step2-file.png
+[15:24:55] --- UIA 清单 [文件层之后]：共 28 个后代控件 ---
+[15:24:55]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:24:55]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:24:55]   [Text] 'Welcome to Actual' aid='' @(376,179) 272x36
+[15:24:55]   [Text] 'Your finances - made simple' aid='' @(410,225) 204x19
+[15:24:55]   [Text] 'Actual is a super fast, privacy-focused app for managing your finances. It is 100% free and open source: everything stays on your device, no data is collected, and there is nothing to sign up for.' aid='' @(331,257) 362x87
+[15:24:55]   [Button] 'Start budgeting' aid='react-aria2610827626-_r_g_' @(312,368) 400x45
+[15:24:55]   [Button] 'Try the demo' aid='react-aria2610827626-_r_i_' @(312,423) 400x45
+[15:24:55]   [Text] 'Coming from another budgeting app?' aid='' @(379,490) 266x19
+[15:24:55]   [Button] 'Import my budget' aid='react-aria2610827626-_r_k_' @(452,514) 120x26
+[15:24:55]   [Text] 'New to budgeting? Take the ' aid='' @(327,556) 177x16
+[15:24:55]   [Hyperlink] 'guided tour' aid='' @(503,556) 71x16
+[15:24:55]   [Text] ' to learn how Actual works.' aid='' @(491,556) 206x36
+[15:24:55]   [Button] 'Server online' aid='react-aria2610827626-_r_n_' @(915,33) 92x26
+[15:24:55]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:24:55]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:24:55]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:24:55]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:24:55] === FLOW 3: 设置页切换语言为简体中文 ===
+[15:24:55] --- FLOW 3 BLOCKED: 断言失败: 主界面没找到 Settings 入口 ---
+[15:24:55] 截图已存: step3-language.png
+[15:24:55] --- UIA 清单 [语言切换后]：共 28 个后代控件 ---
+[15:24:55]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:24:55]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:24:55]   [Text] 'Welcome to Actual' aid='' @(376,179) 272x36
+[15:24:55]   [Text] 'Your finances - made simple' aid='' @(410,225) 204x19
+[15:24:55]   [Text] 'Actual is a super fast, privacy-focused app for managing your finances. It is 100% free and open source: everything stays on your device, no data is collected, and there is nothing to sign up for.' aid='' @(331,257) 362x87
+[15:24:55]   [Button] 'Start budgeting' aid='react-aria2610827626-_r_g_' @(312,368) 400x45
+[15:24:55]   [Button] 'Try the demo' aid='react-aria2610827626-_r_i_' @(312,423) 400x45
+[15:24:55]   [Text] 'Coming from another budgeting app?' aid='' @(379,490) 266x19
+[15:24:55]   [Button] 'Import my budget' aid='react-aria2610827626-_r_k_' @(452,514) 120x26
+[15:24:55]   [Text] 'New to budgeting? Take the ' aid='' @(327,556) 177x16
+[15:24:55]   [Hyperlink] 'guided tour' aid='' @(503,556) 71x16
+[15:24:55]   [Text] ' to learn how Actual works.' aid='' @(491,556) 206x36
+[15:24:55]   [Button] 'Server online' aid='react-aria2610827626-_r_n_' @(915,33) 92x26
+[15:24:55]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:24:55]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:24:55]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:24:55]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:24:55] === FLOW 4: 新建账户（中文名） ===
+[15:24:55] --- FLOW 4 BLOCKED: 断言失败: 没找到新建账户入口 ---
+[15:24:55] 截图已存: step4-account.png
+[15:24:55] === FLOW 5: 记一笔中文支出（午餐 25） ===
+[15:24:55] --- FLOW 5 BLOCKED: 断言失败: 没找到 Add transaction 入口（可能需先点进账户页） ---
+[15:24:55] 截图已存: step5-transaction.png
+[15:24:55] === FLOW 6: 打开预算页 ===
+[15:24:56] 已 Invoke 点击 'Start budgeting'
+[15:25:01] --- FLOW 6 REACHED ---
+[15:25:01] 截图已存: step6-budget.png
+[15:25:01] === FLOW 7: 打开报表页 ===
+[15:25:01] --- FLOW 7 BLOCKED: Cannot convert value "∞" to type "System.Int32". Error: "Value was either too large or too small for an Int32." ---
+[15:25:01] 截图已存: step7-reports.png
+[15:25:01] === GUI 流程补验汇总：到达 FLOW 6 / 7（1=Start 2=建文件/主界面 3=语言 4=账户 5=记账 6=预算 7=报表） ===
+[15:25:01] 已清理 Actual 进程（runner 随后销毁）

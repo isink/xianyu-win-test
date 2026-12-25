@@ -132,11 +132,20 @@ function Get-UiTree {
                        [System.Windows.Automation.Condition]::TrueCondition)
     $items = @()
     foreach ($e in $all) {
-        $r = $e.Current.BoundingRectangle
+        # 第 3 轮实测：个别 Chromium 元素 BoundingRectangle 给 ∞，直接转 int 会抛错，
+        # 必须逐个净化（非有限/超大一律归 0）
+        $rx = 0; $ry = 0; $rw = 0; $rh = 0
+        try {
+            $r = $e.Current.BoundingRectangle
+            if ([double]::IsFinite($r.X) -and [math]::Abs($r.X) -lt 10000) { $rx = [int]$r.X }
+            if ([double]::IsFinite($r.Y) -and [math]::Abs($r.Y) -lt 10000) { $ry = [int]$r.Y }
+            if ([double]::IsFinite($r.Width) -and $r.Width -ge 0 -and $r.Width -lt 10000) { $rw = [int]$r.Width }
+            if ([double]::IsFinite($r.Height) -and $r.Height -ge 0 -and $r.Height -lt 10000) { $rh = [int]$r.Height }
+        } catch {}
         $items += [pscustomobject]@{
             Name = $e.Current.Name; Type = $e.Current.ControlType.ProgrammaticName -replace 'ControlType\.',''
             Aid  = $e.Current.AutomationId
-            X = [int]$r.X; Y = [int]$r.Y; W = [int]$r.Width; H = [int]$r.Height
+            X = $rx; Y = $ry; W = $rw; H = $rh
             El = $e
         }
     }
@@ -300,8 +309,17 @@ try {
             while ((Get-Date) -lt $deadline -and -not $inFileLayer) {
                 Start-Sleep -Seconds 3
                 $items = Get-UiTree
-                $fileHit = $items | Where-Object { $_.Name -like '*Create new file*' -or $_.Name -like '*Create a file*' -or $_.Name -like '*Get started*' -or $_.Name -like '*Upload file*' -or $_.Name -eq 'Budget' } | Select-Object -First 1
-                if ($fileHit) { $inFileLayer = $true; Log "已进入文件层（标志控件 '$($fileHit.Name)'）"; break }
+                $fileHit = $items | Where-Object { $_.Name -like '*Create new file*' -or $_.Name -like '*Create a file*' -or $_.Name -like '*Get started*' -or $_.Name -like '*Upload file*' -or $_.Name -eq 'Budget' -or $_.Name -eq 'Add account' -or $_.Name -eq 'My Finances' } | Select-Object -First 1
+                if ($fileHit) { $inFileLayer = $true; Log "已进入文件层/主界面（标志控件 '$($fileHit.Name)'）"; break }
+                # 第 3 轮实测：v26.12 登录后的文件层是「Welcome to Actual」页，
+                # 建文件入口叫「Start budgeting」（不是 Create new file），点它才建默认账本进主界面
+                $startBudgeting = $items | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Start budgeting' } | Select-Object -First 1
+                if ($startBudgeting) {
+                    Log '检测到 Welcome 页「Start budgeting」入口，点击建默认账本'
+                    Click-Item $startBudgeting
+                    Start-Sleep -Seconds 8
+                    continue
+                }
                 $signInBtn = $items | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Sign in' } | Select-Object -First 1
                 $signInPw  = $items | Where-Object { $_.Type -eq 'Edit' -and $_.Name -eq 'Password' } | Select-Object -First 1
                 if ($signInBtn -and $signInPw) {
@@ -325,8 +343,12 @@ try {
         $create = Find-ByName $items @('Create new file','Create a new file','Create a new budget','Create file','New file','Get started')
         if ($create) { Click-Item $create; Start-Sleep -Seconds 6 }
         else { Log '未见新建文件入口，可能已直接进主界面或停在文件列表，继续按现状处理' }
+        # 已在主界面（侧栏有 Budget/Add account）时绝不能再跑下面的填表循环：
+        # 主界面第一个文本框可能是预算金额格，误填会污染数据（第 3 轮教训预防）
+        $inMainUi = $items | Where-Object { $_.Name -eq 'Add account' -or $_.Name -eq 'My Finances' } | Select-Object -First 1
+        if ($inMainUi) { Log '已在主界面，跳过建文件填表循环' }
         # 可能出现命名/密码表单：给第一个文本框填账本名，再点继续类按钮；密码类页面优先跳过
-        for ($round = 0; $round -lt 3; $round++) {
+        for ($round = 0; $round -lt 3 -and -not $inMainUi; $round++) {
             $items = Get-UiTree
             $skip = Find-ByName $items @('Skip','No password','Continue without','Don''t set','Not now')
             if ($skip) { Log "第 $round 轮见跳过类按钮 '$($skip.Name)'，点击"; Click-Item $skip; Start-Sleep -Seconds 5; continue }
@@ -361,7 +383,18 @@ try {
         [void](Dump-Ui '设置页')
         $items = Get-UiTree
         $lang = $items | Where-Object { $_.Name -like '*Language*' -or $_.Aid -like '*language*' } | Select-Object -First 1
-        Assert ($null -ne $lang) '设置页没找到语言控件（可能在 General 分节，需滚动或点分节）'
+        if (-not $lang) {
+            # 设置页可能是长页分节排版，语言项在下方：滚动两屏再找一次
+            [void][WinGui]::SetForegroundWindow($script:Hwnd)
+            [System.Windows.Forms.SendKeys]::SendWait('{PGDN}')
+            Start-Sleep -Seconds 2
+            [System.Windows.Forms.SendKeys]::SendWait('{PGDN}')
+            Start-Sleep -Seconds 2
+            [void](Dump-Ui '设置页滚动后')
+            $items = Get-UiTree
+            $lang = $items | Where-Object { $_.Name -like '*Language*' -or $_.Aid -like '*language*' } | Select-Object -First 1
+        }
+        Assert ($null -ne $lang) '设置页（含滚动后）没找到语言控件'
         Log "语言控件: [$($lang.Type)] '$($lang.Name)' @($($lang.X),$($lang.Y))"
         if ($lang.Type -eq 'ComboBox') {
             $el = $lang.El
@@ -385,16 +418,26 @@ try {
     # ---------- FLOW 4: 新建账户 ----------
     $flow4 = TryStep 4 '新建账户（中文名）' {
         $items = Get-UiTree
-        $addAcct = Find-ByName $items @('Add account','Create account','New account')
+        $addAcct = Find-ByName $items @('Add account','Create account','New account','添加账户')
         if (-not $addAcct) {
-            $acctNav = Find-ByName $items @('Accounts','All accounts')
+            $acctNav = Find-ByName $items @('Accounts','All accounts','全部账户')
             if ($acctNav) { Click-Item $acctNav; Start-Sleep -Seconds 4; $items = Get-UiTree
-                            $addAcct = Find-ByName $items @('Add account','Create account','New account') }
+                            $addAcct = Find-ByName $items @('Add account','Create account','New account','添加账户') }
         }
         Assert ($null -ne $addAcct) '没找到新建账户入口'
         Click-Item $addAcct
         Start-Sleep -Seconds 4
-        [void](Dump-Ui '新建账户表单')
+        [void](Dump-Ui '新建账户入口后')
+        # 账户弹窗可能先让选类型（Checking/Savings/…卡片），先点 Checking 再填表
+        $items = Get-UiTree
+        $typePick = Find-ByName $items @('Checking','Cash','Savings')
+        $hasEdit  = $items | Where-Object { $_.Type -eq 'Edit' } | Select-Object -First 1
+        if ($typePick -and -not $hasEdit) {
+            Log "先选账户类型 '$($typePick.Name)'"
+            Click-Item $typePick
+            Start-Sleep -Seconds 3
+            [void](Dump-Ui '选类型后')
+        }
         $items = Get-UiTree
         $edit = $items | Where-Object { $_.Type -eq 'Edit' } | Select-Object -First 1
         Assert ($null -ne $edit) '账户表单没找到名称输入框'
@@ -408,7 +451,7 @@ try {
         Log '已填账户名「日常账户」'
         Start-Sleep -Seconds 1
         $items = Get-UiTree
-        $create = Find-ByName $items @('Create','Add','Save','Done','OK')
+        $create = Find-ByName $items @('Create','Add','Save','Done','OK','创建','添加','保存')
         Assert ($null -ne $create) '账户表单没找到提交按钮'
         Click-Item $create
         Start-Sleep -Seconds 5
@@ -421,8 +464,12 @@ try {
 
     # ---------- FLOW 5: 记一笔中文收支 ----------
     $flow5 = TryStep 5 '记一笔中文支出（午餐 25）' {
+        # 先点进刚建的账户页（交易按钮在账户页顶部）
         $items = Get-UiTree
-        $addTx = Find-ByName $items @('Add transaction','New transaction')
+        $acctLink = $items | Where-Object { $_.Name -like '*日常账户*' } | Select-Object -First 1
+        if ($acctLink) { Click-Item $acctLink; Start-Sleep -Seconds 4; Log '已点进「日常账户」页' }
+        $items = Get-UiTree
+        $addTx = Find-ByName $items @('Add transaction','New transaction','添加交易','新建交易')
         Assert ($null -ne $addTx) '没找到 Add transaction 入口（可能需先点进账户页）'
         Click-Item $addTx
         Start-Sleep -Seconds 3
@@ -445,8 +492,8 @@ try {
     # ---------- FLOW 6/7: 预算页与报表页 ----------
     $flow6 = TryStep 6 '打开预算页' {
         $items = Get-UiTree
-        $budget = Find-ByName $items @('Budget')
-        Assert ($null -ne $budget) '导航里没找到 Budget'
+        $budget = $items | Where-Object { $_.Name -eq 'Budget' -or $_.Name -eq '预算' } | Select-Object -First 1
+        Assert ($null -ne $budget) '导航里没找到 Budget/预算'
         Click-Item $budget
         Start-Sleep -Seconds 5
     }
@@ -454,8 +501,8 @@ try {
 
     $flow7 = TryStep 7 '打开报表页' {
         $items = Get-UiTree
-        $reports = Find-ByName $items @('Reports','Report')
-        Assert ($null -ne $reports) '导航里没找到 Reports'
+        $reports = $items | Where-Object { $_.Name -eq 'Reports' -or $_.Name -eq 'Report' -or $_.Name -eq '报表' } | Select-Object -First 1
+        Assert ($null -ne $reports) '导航里没找到 Reports/报表'
         Click-Item $reports
         Start-Sleep -Seconds 5
     }
