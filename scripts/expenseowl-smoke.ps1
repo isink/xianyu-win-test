@@ -116,12 +116,12 @@ try {
 
     $script:SetupToken = $null
     Step '从服务日志提取一次性 setup_token' {
-        # Go slog 默认写 stderr，token 形如 setup_token=xxxx；stdout 也一并搜
+        # Go slog 默认写 stderr，token 形如 "setup_token":"xxxx"（JSON）或 setup_token=xxxx；stdout 也一并搜
         $deadline = (Get-Date).AddSeconds(20)
         while ((Get-Date) -lt $deadline -and -not $script:SetupToken) {
             foreach ($f in @($ServerErr, $ServerOut)) {
                 if (Test-Path $f) {
-                    $m = Select-String -Path $f -Pattern 'setup_token="?([A-Za-z0-9_\-\.]+)' | Select-Object -First 1
+                    $m = Select-String -Path $f -Pattern 'setup_token"?\s*[:=]\s*"?([A-Za-z0-9_\-\.]+)' | Select-Object -First 1
                     if ($m) { $script:SetupToken = $m.Matches[0].Groups[1].Value; break }
                 }
             }
