@@ -143,7 +143,21 @@ try {
             }
             if (-not $script:ActualExe) { Start-Sleep -Seconds 5 }
         }
-        Assert ($script:ActualExe) '安装后没找到 Actual.exe（候选路径与注册表都没有）'
+        if (-not $script:ActualExe) {
+            # 诊断 + 全盘兜底搜索：把 Programs 目录清单和所有 Actual*.exe 命中写进日志
+            foreach ($root in @((Join-Path $env:LOCALAPPDATA 'Programs'), $env:ProgramFiles)) {
+                if (Test-Path $root) {
+                    $names = (Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '
+                    Log "目录清单 $root : $names"
+                }
+            }
+            $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'Actual*.exe' -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -ne $Installer }
+            foreach ($h in $hits) { Log "搜索命中: $($h.FullName)" }
+            $first = $hits | Select-Object -First 1
+            if ($first) { $script:ActualExe = $first.FullName }
+        }
+        Assert (-not [string]::IsNullOrEmpty($script:ActualExe)) '安装后没找到 Actual.exe（候选路径、注册表、全盘搜索都没有）'
         Log "主程序: $($script:ActualExe)"
     }
 
