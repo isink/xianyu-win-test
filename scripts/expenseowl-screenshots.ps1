@@ -22,7 +22,7 @@ $Base = "http://127.0.0.1:$Port"
 
 # 截图专用账号（仅 runner 临时环境）：用户名用正常拼音，账本名用正常中文，
 # 截图里露出来也不带测试味。
-$AdminUser = 'admin'
+$AdminUser = 'guanli'
 $AdminPass = 'Shots#2026Admin'
 $PlainUser = 'xiaoyu'
 $PlainPass = 'Shots#2026User'
