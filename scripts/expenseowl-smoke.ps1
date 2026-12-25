@@ -63,28 +63,63 @@ function Assert([bool]$Cond, [string]$Msg) {
     if (-not $Cond) { throw "断言失败: $Msg" }
 }
 
-# 统一 JSON API 调用：请求体按 UTF-8 字节发送，保证中文名目/分类不乱码
+# 会话管理：手工维护 Cookie 罐（解析每次响应的 Set-Cookie，自己拼 Cookie 头发送）。
+# 原因：PowerShell 的 WebRequestSession 容器对带 Secure 属性的 cookie 在 http 下不回送，
+# 第 2 轮冒烟实测 setup 后调 /api/admin/users 返回 401。手工拼头不受该限制。
+# 流程是串行的（管理员只在建用户前用，之后全程是普通用户会话），单罐即可。
+$script:Cookies = @{}
+
+function Update-Cookies($Headers) {
+    $setCookies = $null
+    try { $setCookies = $Headers['Set-Cookie'] } catch { }
+    if (-not $setCookies) { return }
+    foreach ($sc in @($setCookies)) {
+        $pair = ($sc -split ';')[0]
+        $idx = $pair.IndexOf('=')
+        if ($idx -gt 0) {
+            $name = $pair.Substring(0, $idx).Trim()
+            $val  = $pair.Substring($idx + 1).Trim()
+            if ($val) { $script:Cookies[$name] = $val } else { $script:Cookies.Remove($name) }
+        }
+    }
+}
+
+function Get-CookieHeader {
+    if ($script:Cookies.Count -eq 0) { return '' }
+    return (($script:Cookies.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '; ')
+}
+
+# 统一 JSON API 调用：请求体按 UTF-8 字节发送，保证中文名目/分类不乱码。
+# -Session 参数仅为兼容既有调用点而保留，会话统一走上面的手工 Cookie 罐。
 function Invoke-Api {
     param(
         [Parameter(Mandatory)][string]$Method,
         [Parameter(Mandatory)][string]$Path,
         [object]$Body,
-        [Microsoft.PowerShell.Commands.WebRequestSession]$Session,
+        [object]$Session,
         [int]$TimeoutSec = 30
     )
     $params = @{
-        Method      = $Method
-        Uri         = "$Base$Path"
-        TimeoutSec  = $TimeoutSec
-        ErrorAction = 'Stop'
+        Method             = $Method
+        Uri                = "$Base$Path"
+        TimeoutSec         = $TimeoutSec
+        ErrorAction        = 'Stop'
+        SkipHttpErrorCheck = $true
     }
-    if ($Session) { $params.WebSession = $Session }
+    $cookie = Get-CookieHeader
+    if ($cookie) { $params.Headers = @{ Cookie = $cookie } }
     if ($null -ne $Body) {
         $json = $Body | ConvertTo-Json -Compress -Depth 5
         $params.Body        = [System.Text.Encoding]::UTF8.GetBytes($json)
         $params.ContentType = 'application/json; charset=utf-8'
     }
-    return Invoke-RestMethod @params
+    $resp = Invoke-WebRequest @params
+    Update-Cookies $resp.Headers
+    if ($resp.StatusCode -ge 400) {
+        throw "HTTP $($resp.StatusCode) on $Method $Path : $($resp.Content)"
+    }
+    if ($resp.Content) { return ($resp.Content | ConvertFrom-Json) }
+    return $null
 }
 
 try {
@@ -132,13 +167,19 @@ try {
     }
 
     $script:AdminSession = $null
-    Step '建管理员 POST /api/auth/setup' {
-        $script:AdminSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-        $resp = Invoke-Api -Method Post -Path '/api/auth/setup' -Session $script:AdminSession -Body @{
+    Step '建管理员 POST /api/auth/setup 并登录确认会话' {
+        $resp = Invoke-Api -Method Post -Path '/api/auth/setup' -Body @{
             token = $script:SetupToken; username = $AdminUser; password = $AdminPass
         }
         Assert ($resp.username -eq $AdminUser) "setup 返回用户名不符: $($resp.username)"
-        Log "管理员已建: $($resp.username)，admin=$($resp.admin)"
+        Log "管理员已建: $($resp.username)，admin=$($resp.admin)；setup 后 Cookie 罐: $(($script:Cookies.Keys) -join ',')"
+        # 不假设 setup 自动登录：显式走一次登录，再用 /api/auth/me 断言会话真的有效
+        $null = Invoke-Api -Method Post -Path '/api/auth/login' -Body @{
+            username = $AdminUser; password = $AdminPass
+        }
+        $me = Invoke-Api -Method Get -Path '/api/auth/me'
+        Assert ($me.username -eq $AdminUser) "管理员 /api/auth/me 用户名不符: $($me.username)"
+        Log '管理员会话有效，/api/auth/me 通过'
     }
 
     $script:TempPw = $null; $script:SpaceId = $null
@@ -201,7 +242,7 @@ try {
 
     Step '导出 CSV 并断言内容 GET /api/spaces/{id}/export/csv' {
         $csvPath = Join-Path $ArtifactDir 'transactions.csv'
-        Invoke-WebRequest -Uri "$Base/api/spaces/$($script:SpaceId)/export/csv" -WebSession $script:UserSession `
+        Invoke-WebRequest -Uri "$Base/api/spaces/$($script:SpaceId)/export/csv" -Headers @{ Cookie = (Get-CookieHeader) } `
             -OutFile $csvPath -TimeoutSec 30 -ErrorAction Stop
         $csv = Get-Content -Path $csvPath -Raw -Encoding UTF8
         Assert ($csv -match [regex]::Escape($txName)) 'CSV 里找不到中文名目'
