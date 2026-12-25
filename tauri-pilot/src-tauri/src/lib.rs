@@ -20,11 +20,24 @@ fn log(msg: &str) {
     println!("[pilot] {msg}");
     use std::io::Write as _;
     let _ = std::io::stdout().flush();
-    // 同步落一份到 %TEMP%/expenseowl-pilot.log：Windows release 是 GUI 子系统、
-    // 没有控制台，云机冒烟只能靠这个文件定位壳内问题。
-    let path = std::env::temp_dir().join("expenseowl-pilot.log");
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "[pilot] {msg}");
+    // 同步落文件：Windows release 是 GUI 子系统、没有控制台，
+    // 云机冒烟靠文件定位壳内问题。写两个位置：exe 同目录（路径确定，
+    // 冒烟脚本可直接 tail）与 %TEMP%（兜底）。
+    static LOG_PATHS: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
+    let paths = LOG_PATHS.get_or_init(|| {
+        let mut v = Vec::new();
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                v.push(dir.join("expenseowl-pilot.log"));
+            }
+        }
+        v.push(std::env::temp_dir().join("expenseowl-pilot.log"));
+        v
+    });
+    for path in paths {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(f, "[pilot] {msg}");
+        }
     }
 }
 

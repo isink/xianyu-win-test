@@ -125,7 +125,9 @@ try {
 
     $script:Hwnd = [IntPtr]::Zero
     Step '启动壳并等主窗口（超时 90s）' {
-        Start-Process -FilePath $script:MainExe
+        $shellOut = Join-Path $ArtifactDir 'shell-stdout.log'
+        $shellErr = Join-Path $ArtifactDir 'shell-stderr.log'
+        Start-Process -FilePath $script:MainExe -RedirectStandardOutput $shellOut -RedirectStandardError $shellErr
         $deadline = (Get-Date).AddSeconds(90)
         $tick = 0
         while ((Get-Date) -lt $deadline -and $script:Hwnd -eq [IntPtr]::Zero) {
@@ -142,6 +144,15 @@ try {
                     Log ("诊断进程: pid={0} file={1} hwnd={2} title='{3}'" -f $p.Id, (Split-Path $p.Path -Leaf), $p.MainWindowHandle, $p.MainWindowTitle)
                 }
                 if (-not $procs) { Log '诊断进程: 安装目录下无任何进程在跑' }
+                $wvCount = @(Get-Process -Name 'msedgewebview2' -ErrorAction SilentlyContinue).Count
+                Log "诊断: msedgewebview2 进程数=$wvCount；app_data_dir 存在=$(Test-Path (Join-Path $env:APPDATA 'com.expenseowl.pilot'))"
+                $plog = Join-Path (Split-Path $script:MainExe) 'expenseowl-pilot.log'
+                if (Test-Path $plog) {
+                    Log '诊断: 壳内 pilot.log 最新 5 行:'
+                    Get-Content $plog -Tail 5 | ForEach-Object { Log "  $_" }
+                } else {
+                    Log '诊断: 安装目录下还没有 pilot.log'
+                }
             }
         }
         Assert ($script:Hwnd -ne [IntPtr]::Zero) '90 秒内主窗口未出现'
@@ -223,6 +234,10 @@ public static class WinClose {
     $exitCode = 1
 } finally {
     $pilotLog = Join-Path $env:TEMP 'expenseowl-pilot.log'
+    if ($script:MainExe) {
+        $byExe = Join-Path (Split-Path $script:MainExe) 'expenseowl-pilot.log'
+        if (Test-Path $byExe) { $pilotLog = $byExe }
+    }
     if (-not (Test-Path $pilotLog)) {
         $alt = Join-Path $env:LOCALAPPDATA 'Temp\expenseowl-pilot.log'
         if (Test-Path $alt) { $pilotLog = $alt }
