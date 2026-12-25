@@ -87,6 +87,7 @@ fn health_ok(port: u16) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    log("run() entered");
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .manage(SidecarState(Mutex::new(None)))
@@ -182,6 +183,7 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
+    log("build() done, entering run loop");
 
     app.run(|handle, event| {
         // 兜底：应用退出事件（关窗/退出菜单/系统关机）统一再 kill 一次

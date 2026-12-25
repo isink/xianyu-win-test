@@ -51,6 +51,19 @@ jobs:
         working-directory: tauri-pilot
         run: npx tauri build
 
+      - name: Ensure WebView2 Runtime
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $pv = (Get-ItemProperty $k -ErrorAction SilentlyContinue).pv
+          Write-Host "WebView2 pv before: $pv"
+          if (-not $pv) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:TEMP\MicrosoftEdgeWebview2Setup.exe"
+            Start-Process "$env:TEMP\MicrosoftEdgeWebview2Setup.exe" -ArgumentList '/silent','/install' -Wait
+            $pv = (Get-ItemProperty $k -ErrorAction SilentlyContinue).pv
+            Write-Host "WebView2 pv after install: $pv"
+          }
+
       - name: Smoke test (install + launch + screenshot)
         shell: pwsh
         run: ./scripts/tauri-smoke.ps1

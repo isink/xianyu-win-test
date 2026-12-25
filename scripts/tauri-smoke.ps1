@@ -116,9 +116,11 @@ try {
         }
         Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 ExpenseOwl.exe'
         Log "主程序: $($script:MainExe)"
-        $sidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl.exe'
-        Log "sidecar 同目录文件存在: $(Test-Path $sidecarPath)（$sidecarPath）"
-        Assert (Test-Path $sidecarPath) '安装目录里没有 sidecar expenseowl.exe'
+        $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl.exe'
+        Log "sidecar 同目录文件存在: $(Test-Path $script:SidecarPath)（$($script:SidecarPath)）"
+        Assert (Test-Path $script:SidecarPath) '安装目录里没有 sidecar expenseowl.exe'
+        $wv = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
+        Log "WebView2 Runtime 版本（HKLM）: $wv"
     }
 
     $script:Hwnd = [IntPtr]::Zero
@@ -128,14 +130,18 @@ try {
         $tick = 0
         while ((Get-Date) -lt $deadline -and $script:Hwnd -eq [IntPtr]::Zero) {
             Start-Sleep -Seconds 2
-            $proc = Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue |
-                    Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            $proc = Get-Process -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Path -eq $script:MainExe -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
             if ($proc) { $script:Hwnd = $proc.MainWindowHandle }
             $tick++
             if ($tick % 5 -eq 0) {
-                $any = Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue
-                $svcAny = Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue
-                Log ("诊断: 壳进程数={0}，sidecar 进程数={1}" -f @($any).Count, @($svcAny).Count)
+                # 按完整路径区分壳与 sidecar（进程名只差大小写，Get-Process -Name 分不开）
+                $procs = Get-Process -ErrorAction SilentlyContinue |
+                         Where-Object { $_.Path -and $_.Path.StartsWith((Split-Path $script:MainExe)) }
+                foreach ($p in $procs) {
+                    Log ("诊断进程: pid={0} file={1} hwnd={2} title='{3}'" -f $p.Id, (Split-Path $p.Path -Leaf), $p.MainWindowHandle, $p.MainWindowTitle)
+                }
+                if (-not $procs) { Log '诊断进程: 安装目录下无任何进程在跑' }
             }
         }
         Assert ($script:Hwnd -ne [IntPtr]::Zero) '90 秒内主窗口未出现'
@@ -150,7 +156,8 @@ try {
         $okAll = $false
         while ((Get-Date) -lt $deadline -and -not $okAll) {
             Start-Sleep -Seconds 2
-            $svc = Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue | Select-Object -First 1
+            $svc = Get-Process -ErrorAction SilentlyContinue |
+                   Where-Object { $_.Path -eq $script:SidecarPath } | Select-Object -First 1
             if (-not $svc) { Log '等待 sidecar 进程…'; continue }
             $conns = Get-NetTCPConnection -OwningProcess $svc.Id -State Listen -ErrorAction SilentlyContinue
             if (-not $conns) { Log '等待 sidecar 监听端口…'; continue }
@@ -201,7 +208,9 @@ public static class WinClose {
         $gone = $false
         while ((Get-Date) -lt $deadline -and -not $gone) {
             Start-Sleep -Seconds 2
-            if (-not (Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue)) { $gone = $true }
+            $svcLeft = Get-Process -ErrorAction SilentlyContinue |
+                       Where-Object { $_.Path -eq $script:SidecarPath }
+            if (-not $svcLeft) { $gone = $true }
         }
         Assert ($gone) '关窗 20 秒后 sidecar 仍在运行（壳退出未带走服务）'
         Log 'sidecar 已随关窗退出'
@@ -214,6 +223,10 @@ public static class WinClose {
     $exitCode = 1
 } finally {
     $pilotLog = Join-Path $env:TEMP 'expenseowl-pilot.log'
+    if (-not (Test-Path $pilotLog)) {
+        $alt = Join-Path $env:LOCALAPPDATA 'Temp\expenseowl-pilot.log'
+        if (Test-Path $alt) { $pilotLog = $alt }
+    }
     if (Test-Path $pilotLog) {
         Copy-Item $pilotLog (Join-Path $ArtifactDir 'pilot.log') -Force
         Log '--- 壳内 pilot.log ---'
