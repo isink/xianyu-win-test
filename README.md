@@ -28,11 +28,20 @@
 脚本里的测试账号（smokeadmin/smokeuser）只存在于 runner 的一次性临时目录，
 跑完随 VM 销毁，与任何真实账号无关。
 
-## dusk 需要做的唯一一步
+## 建仓状态（已完成）
 
-在 GitHub 上**新建一个公开空仓**（名字建议 `win-smoke-tests`），
-把本目录（`~/workspace/xianyu/windows-test/`）的全部内容推上去；或者授权 Rumi 推送。
-之后触发测试、看结果都不用你管。
+✅ 已完成（2026-12-25）：公开仓 **https://github.com/isink/xianyu-win-test** 已建并推送，
+dusk 已授权，触发测试、看结果均由 Rumi 经 `gh` 完成，无需再做任何手动步骤。
+
+### 首跑结果（2026-12-25，全部通过）
+
+| workflow | run | 结果 |
+|---|---|---|
+| ExpenseOwl Smoke | [run 51798226465](https://github.com/isink/xianyu-win-test/actions/runs/51798226465) | ✅ 10 步全过（启动→建管理员→建用户/账本→改密→记中文支出 ¥36.5→汇总断言→CSV 断言） |
+| Actual Install | [run 51798792997](https://github.com/isink/xianyu-win-test/actions/runs/51798792997) | ✅ 6 步全过（下载→SHA256→静默安装→启动→UIA 9 控件→截图 236 色采样，目视确认为服务器配置首屏） |
+
+首跑实测发现：Actual v26.12.0 实际安装路径是 `%LOCALAPPDATA%\Programs\desktop-electron\Actual.exe`，
+已写进脚本候选路径第一位。
 
 ## 怎么触发
 

@@ -121,6 +121,8 @@ try {
         Log "安装器退出码: $($p.ExitCode)"
         # NSIS 有时主进程先返回、实际文件稍后落盘，轮询等主程序出现（超时 180s）
         $candidates = @(
+            # 2026-12-25 首跑实测：v26.12.0 实际装到 Programs\desktop-electron\Actual.exe
+            (Join-Path $env:LOCALAPPDATA 'Programs\desktop-electron\Actual.exe'),
             (Join-Path $env:LOCALAPPDATA 'Programs\Actual\Actual.exe'),
             (Join-Path $env:ProgramFiles 'Actual\Actual.exe')
         )
