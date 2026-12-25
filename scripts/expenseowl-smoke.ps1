@@ -189,8 +189,8 @@ try {
         }
         $script:TempPw  = $resp.temporaryPassword
         $script:SpaceId = $resp.user.id   # 个人账本 ID 与用户 ID 相同（源码口径）
-        Assert ($script:TempPw) '响应里没有 temporaryPassword'
-        Assert ($script:SpaceId) '响应里没有 user.id'
+        Assert (-not [string]::IsNullOrEmpty($script:TempPw)) '响应里没有 temporaryPassword'
+        Assert (-not [string]::IsNullOrEmpty([string]$script:SpaceId)) '响应里没有 user.id'
         Log "普通用户已建，账本 ID = $($script:SpaceId)（临时密码不写进结果日志）"
     }
 
@@ -228,7 +228,7 @@ try {
             notes    = 'GitHub Actions Windows 真机冒烟测试'
             date     = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
         }
-        Assert ($tx.id) '新建交易没有返回 id'
+        Assert (-not [string]::IsNullOrEmpty([string]$tx.id)) '新建交易没有返回 id'
         Assert ([math]::Abs([double]$tx.amount - $txAmount) -lt 0.001) "交易金额不符: $($tx.amount)"
         Assert ($tx.name -eq $txName) "交易中文名目落库不符: $($tx.name)"
         Log "交易已建 id=$($tx.id)，名目/分类中文落库正常"
