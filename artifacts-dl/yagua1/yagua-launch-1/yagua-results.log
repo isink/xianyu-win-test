@@ -1,0 +1,382 @@
+[14:55:25] === STEP 1: 解压交付 zip 并定位启动脚本 ===
+[14:55:25] zip 大小: 90640642 字节
+[14:55:27] 应用目录: C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yagua中文版
+[14:55:27] --- STEP 1 OK ---
+[14:55:27] === STEP 2: 记录 Python 环境（bat 依赖 py 启动器或 python） ===
+[14:55:28] py -0p:
+-V:3.15 *        C:\hostedtoolcache\windows\Python\3.15.3\x64\python.exe
+ -V:3.14          C:\hostedtoolcache\windows\Python\3.14.11\x64\python.exe
+ -V:3.13          C:\hostedtoolcache\windows\Python\3.13.17\x64\python.exe
+ -V:3.12          C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe
+ -V:3.11          C:\hostedtoolcache\windows\Python\3.11.9\x64\python.exe
+[14:55:28] py 启动器存在: True；python 命令存在: True
+[14:55:28] --- STEP 2 OK ---
+[14:55:28] === STEP 3: 按买家路径启动 bat，等 GUI 主窗口出现（超时 900s，含首启装依赖） ===
+[14:55:28] bat 已启动，开始轮询 GUI 窗口（进程名 python 且 MainWindowHandle 非 0）
+[14:56:28] 等待中 60s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[14:57:28] 等待中 120s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[14:58:28] 等待中 180s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[14:59:28] 等待中 240s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:00:28] 等待中 300s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:01:28] 等待中 360s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:02:28] 等待中 420s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:03:28] 等待中 480s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:04:28] 等待中 540s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:05:28] 等待中 600s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:06:28] 等待中 660s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:07:28] 等待中 720s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:08:28] 等待中 780s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:09:28] 等待中 840s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:10:28] 等待中 900s：.venv 已建=True；bat 日志尾:     import customtkinter as ctk | ModuleNotFoundError: No module named 'customtkinter' | Press any key to continue . . . 
+[15:10:28] --- bat 输出全文（诊断） ---
+[15:10:28] '正在启动...' is not recognized as an internal or external command,
+[15:10:28] operable program or batch file.
+[15:10:28] '，请耐心等待（需要联网）。' is not recognized as an internal or external command,
+[15:10:28] operable program or batch file.
+[15:10:28] ============================================
+[15:10:28] Requirement already satisfied: pip in .\.venv\Lib\site-packages (26.3)
+[15:10:28] Collecting pip
+[15:10:28]   Downloading pip-26.3.1-py3-none-any.whl.metadata (4.6 kB)
+[15:10:28] Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)
+[15:10:28]    ---------------------------------------- 2.0/2.0 MB 29.6 MB/s  0:00:00
+[15:10:28] Installing collected packages: pip
+[15:10:28]   Attempting uninstall: pip
+[15:10:28]     Found existing installation: pip 26.3
+[15:10:28]     Uninstalling pip-26.3:
+[15:10:28]       Successfully uninstalled pip-26.3
+[15:10:28] Successfully installed pip-26.3.1
+[15:10:28] Collecting pillow==12.1.1 (from -r requirements-lite.txt (line 3))
+[15:10:28]   Downloading pillow-12.1.1.tar.gz (47.0 MB)
+[15:10:28]      ---------------------------------------- 47.0/47.0 MB 86.9 MB/s  0:00:00
+[15:10:28]   Installing build dependencies: started
+[15:10:28]   Installing build dependencies: finished with status 'done'
+[15:10:28]   Getting requirements to build wheel: started
+[15:10:28]   Getting requirements to build wheel: finished with status 'done'
+[15:10:28]   Preparing metadata (pyproject.toml): started
+[15:10:28]   Preparing metadata (pyproject.toml): finished with status 'done'
+[15:10:28] Collecting numpy (from -r requirements-lite.txt (line 4))
+[15:10:28]   Downloading numpy-2.5.5-cp315-cp315-win_amd64.whl.metadata (6.6 kB)
+[15:10:28] Collecting opencv-python-headless (from -r requirements-lite.txt (line 5))
+[15:10:28]   Downloading opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl.metadata (21 kB)
+[15:10:28] Collecting customtkinter==5.2.2 (from -r requirements-lite.txt (line 6))
+[15:10:28]   Downloading customtkinter-5.2.2-py3-none-any.whl.metadata (677 bytes)
+[15:10:28] Collecting darkdetect (from -r requirements-lite.txt (line 7))
+[15:10:28]   Downloading darkdetect-0.8.0-py3-none-any.whl.metadata (3.6 kB)
+[15:10:28] Collecting requests (from -r requirements-lite.txt (line 8))
+[15:10:28]   Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+[15:10:28] Collecting piexif (from -r requirements-lite.txt (line 9))
+[15:10:28]   Downloading piexif-1.1.3-py2.py3-none-any.whl.metadata (3.7 kB)
+[15:10:28] Collecting packaging (from customtkinter==5.2.2->-r requirements-lite.txt (line 6))
+[15:10:28]   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+[15:10:28] Collecting charset_normalizer<4,>=2 (from requests->-r requirements-lite.txt (line 8))
+[15:10:28]   Downloading charset_normalizer-3.5.3-cp315-cp315-win_amd64.whl.metadata (44 kB)
+[15:10:28] Collecting idna<4,>=2.5 (from requests->-r requirements-lite.txt (line 8))
+[15:10:28]   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+[15:10:28] Collecting urllib3<3,>=1.26 (from requests->-r requirements-lite.txt (line 8))
+[15:10:28]   Downloading urllib3-2.8.1-py3-none-any.whl.metadata (6.9 kB)
+[15:10:28] Collecting certifi>=2023.5.7 (from requests->-r requirements-lite.txt (line 8))
+[15:10:28]   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+[15:10:28] Downloading customtkinter-5.2.2-py3-none-any.whl (296 kB)
+[15:10:28] Downloading numpy-2.5.5-cp315-cp315-win_amd64.whl (12.7 MB)
+[15:10:28]    ---------------------------------------- 12.7/12.7 MB 157.5 MB/s  0:00:00
+[15:10:28] Downloading opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl (47.8 MB)
+[15:10:28]    ---------------------------------------- 47.8/47.8 MB 93.7 MB/s  0:00:00
+[15:10:28] Downloading darkdetect-0.8.0-py3-none-any.whl (9.0 kB)
+[15:10:28] Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+[15:10:28] Downloading charset_normalizer-3.5.3-cp315-cp315-win_amd64.whl (218 kB)
+[15:10:28] Downloading idna-3.22-py3-none-any.whl (70 kB)
+[15:10:28] Downloading urllib3-2.8.1-py3-none-any.whl (137 kB)
+[15:10:28] Downloading piexif-1.1.3-py2.py3-none-any.whl (20 kB)
+[15:10:28] Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+[15:10:28] Downloading packaging-26.4-py3-none-any.whl (140 kB)
+[15:10:28] Building wheels for collected packages: pillow
+[15:10:28]   Building wheel for pillow (pyproject.toml): started
+[15:10:28]   Building wheel for pillow (pyproject.toml): finished with status 'error'
+[15:10:28]   error: subprocess-exited-with-error
+[15:10:28]   
+[15:10:28]   × Building wheel for pillow (pyproject.toml) did not run successfully.
+[15:10:28]   │ exit code: 1
+[15:10:28]   ╰─> [265 lines of output]
+[15:10:28]       running bdist_wheel
+[15:10:28]       running build
+[15:10:28]       running build_py
+[15:10:28]       creating build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\AvifImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\BdfFontFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\BlpImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\BmpImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\BufrStubImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ContainerIO.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\CurImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\DcxImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\DdsImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\EpsImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ExifTags.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\features.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\FitsImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\FliImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\FontFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\FpxImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\FtexImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\GbrImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\GdImageFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\GifImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\GimpGradientFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\GimpPaletteFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\GribStubImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\Hdf5StubImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\IcnsImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\IcoImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\Image.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageChops.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageCms.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageColor.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageDraw.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageDraw2.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageEnhance.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageFilter.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageFont.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageGrab.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageMath.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageMode.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageMorph.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageOps.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImagePalette.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImagePath.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageQt.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageSequence.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageShow.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageStat.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageText.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageTk.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageTransform.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImageWin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\ImtImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\IptcImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\Jpeg2KImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\JpegImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\JpegPresets.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\McIdasImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\MicImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\MpegImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:28]       copying src\PIL\MpoImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\MspImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PaletteFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PalmImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PcdImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PcfFontFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PcxImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PdfImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PdfParser.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PixarImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PngImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PpmImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PsdImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\PSDraw.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\QoiImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\report.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\SgiImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\SpiderImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\SunImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\TarIO.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\TgaImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\TiffImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\TiffTags.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\WalImageFile.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\WebPImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\WmfImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\XbmImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\XpmImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\XVThumbImagePlugin.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_binary.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_deprecate.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_tkinter_finder.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_typing.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_util.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_version.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\__init__.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\__main__.py -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       running egg_info
+[15:10:29]       writing src\pillow.egg-info\PKG-INFO
+[15:10:29]       writing dependency_links to src\pillow.egg-info\dependency_links.txt
+[15:10:29]       writing requirements to src\pillow.egg-info\requires.txt
+[15:10:29]       writing top-level names to src\pillow.egg-info\top_level.txt
+[15:10:29]       reading manifest file 'src\pillow.egg-info\SOURCES.txt'
+[15:10:29]       reading manifest template 'MANIFEST.in'
+[15:10:29]       warning: no files found matching '*.c'
+[15:10:29]       warning: no files found matching '*.h'
+[15:10:29]       warning: no files found matching '*.sh'
+[15:10:29]       warning: no files found matching '*.txt'
+[15:10:29]       warning: no files found matching '.flake8'
+[15:10:29]       warning: no previously-included files found matching '.clang-format'
+[15:10:29]       warning: no previously-included files found matching '.coveragerc'
+[15:10:29]       warning: no previously-included files found matching '.editorconfig'
+[15:10:29]       warning: no previously-included files found matching '.readthedocs.yml'
+[15:10:29]       warning: no previously-included files found matching 'codecov.yml'
+[15:10:29]       warning: no previously-included files found matching 'renovate.json'
+[15:10:29]       warning: no previously-included files found matching 'Tests\images\README.md'
+[15:10:29]       warning: no previously-included files found matching 'Tests\images\crash*.tif'
+[15:10:29]       warning: no previously-included files found matching 'Tests\images\string_dimension.tiff'
+[15:10:29]       warning: no previously-included files matching '.git*' found anywhere in distribution
+[15:10:29]       warning: no previously-included files matching '*.so' found anywhere in distribution
+[15:10:29]       no previously-included directories found matching '.ci'
+[15:10:29]       no previously-included directories found matching 'wheels'
+[15:10:29]       no previously-included directories found matching 'winbuild\build'
+[15:10:29]       no previously-included directories found matching 'winbuild\depends'
+[15:10:29]       no previously-included directories found matching 'Tests\errors'
+[15:10:29]       no previously-included directories found matching 'Tests\images\jpeg2000'
+[15:10:29]       no previously-included directories found matching 'Tests\images\msp'
+[15:10:29]       no previously-included directories found matching 'Tests\images\picins'
+[15:10:29]       no previously-included directories found matching 'Tests\images\sunraster'
+[15:10:29]       no previously-included directories found matching 'Tests\test-images'
+[15:10:29]       adding license file 'LICENSE'
+[15:10:29]       writing manifest file 'src\pillow.egg-info\SOURCES.txt'
+[15:10:29]       copying src\PIL\_avif.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_imaging.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_imagingcms.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_imagingft.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_imagingmath.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_imagingmorph.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_imagingtk.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\_webp.pyi -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       copying src\PIL\py.typed -> build\lib.win-amd64-cpython-315\PIL
+[15:10:29]       running build_clib
+[15:10:29]       building 'pil_imaging_mode' library
+[15:10:29]       "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX86\x64\cl.exe" /c /nologo /O2 /W3 /GL /DNDEBUG /MD "-IC:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include" "-IC:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\ATLMFC\include" "-IC:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\VS\include" "-IC:\Program Files (x86)\Windows Kits\10\include\10.0.26100.0\ucrt" "-IC:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\um" "-IC:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\shared" "-IC:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\winrt" "-IC:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\cppwinrt" "-IC:\Program Files (x86)\Windows Kits\NETFXSDK\4.8.1\include\um" /Tcsrc/libImaging/Mode.c /Fobuild\temp.win-amd64-cpython-315\src\libImaging\Mode.obj
+[15:10:29]       Mode.c
+[15:10:29]       "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\HostX86\x64\lib.exe" build\temp.win-amd64-cpython-315\src\libImaging\Mode.obj /OUT:build\temp.win-amd64-cpython-315\pil_imaging_mode.lib
+[15:10:29]       Microsoft (R) Library Manager Version 14.52.37032.0
+[15:10:29]       Copyright (C) Microsoft Corporation.  All rights reserved.
+[15:10:29]       
+[15:10:29]       running build_ext
+[15:10:29]       
+[15:10:29]       
+[15:10:29]       The headers or library files could not be found for zlib,
+[15:10:29]       a required dependency when compiling Pillow from source.
+[15:10:29]       
+[15:10:29]       Please see the install instructions at:
+[15:10:29]          https://pillow.readthedocs.io/en/latest/installation/basic-installation.html
+[15:10:29]       
+[15:10:29]       Traceback (most recent call last):
+[15:10:29]         File "<string>", line 1101, in <module>
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\__init__.py", line 117, in setup
+[15:10:29]           return distutils.core.setup(**attrs)  # type: ignore[return-value]
+[15:10:29]                  ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\core.py", line 168, in setup
+[15:10:29]           return run_commands(dist)
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\core.py", line 184, in run_commands
+[15:10:29]           dist.run_commands()
+[15:10:29]           ~~~~~~~~~~~~~~~~~^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\dist.py", line 1028, in run_commands
+[15:10:29]           self.run_command(cmd)
+[15:10:29]           ~~~~~~~~~~~~~~~~^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\dist.py", line 1106, in run_command
+[15:10:29]           super().run_command(command)
+[15:10:29]           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\dist.py", line 1047, in run_command
+[15:10:29]           cmd_obj.run()
+[15:10:29]           ~~~~~~~~~~~^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\command\bdist_wheel.py", line 454, in run
+[15:10:29]           self.run_command("build")
+[15:10:29]           ~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\cmd.py", line 342, in run_command
+[15:10:29]           self.distribution.run_command(command)
+[15:10:29]           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\dist.py", line 1106, in run_command
+[15:10:29]           super().run_command(command)
+[15:10:29]           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\dist.py", line 1047, in run_command
+[15:10:29]           cmd_obj.run()
+[15:10:29]           ~~~~~~~~~~~^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\command\build.py", line 137, in run
+[15:10:29]           self.run_command(cmd_name)
+[15:10:29]           ~~~~~~~~~~~~~~~~^^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\cmd.py", line 342, in run_command
+[15:10:29]           self.distribution.run_command(command)
+[15:10:29]           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\dist.py", line 1106, in run_command
+[15:10:29]           super().run_command(command)
+[15:10:29]           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\dist.py", line 1047, in run_command
+[15:10:29]           cmd_obj.run()
+[15:10:29]           ~~~~~~~~~~~^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\command\build_ext.py", line 108, in run
+[15:10:29]           _build_ext.run(self)
+[15:10:29]           ~~~~~~~~~~~~~~^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\_distutils\command\build_ext.py", line 382, in run
+[15:10:29]           self.build_extensions()
+[15:10:29]           ~~~~~~~~~~~~~~~~~~~~~^^
+[15:10:29]         File "<string>", line 897, in build_extensions
+[15:10:29]       RequiredDependencyException: zlib
+[15:10:29]       
+[15:10:29]       During handling of the above exception, another exception occurred:
+[15:10:29]       
+[15:10:29]       Traceback (most recent call last):
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yaguaä¸­æ–‡ç‰ˆ\.venv\Lib\site-packages\pip\_vendor\pyproject_hooks\_in_process\_in_process.py", line 406, in <module>
+[15:10:29]           main()
+[15:10:29]           ~~~~^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yaguaä¸­æ–‡ç‰ˆ\.venv\Lib\site-packages\pip\_vendor\pyproject_hooks\_in_process\_in_process.py", line 381, in main
+[15:10:29]           json_out["return_val"] = hook(**hook_input["kwargs"])
+[15:10:29]                                    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yaguaä¸­æ–‡ç‰ˆ\.venv\Lib\site-packages\pip\_vendor\pyproject_hooks\_in_process\_in_process.py", line 286, in build_wheel
+[15:10:29]           return _build_backend().build_wheel(
+[15:10:29]                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+[15:10:29]               wheel_directory, config_settings, metadata_directory
+[15:10:29]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[15:10:29]           )
+[15:10:29]           ^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-install-mvixszci\pillow_e5cc18353a3e49feaf0c9dc38c0dc66c\_custom_build\backend.py", line 26, in build_wheel
+[15:10:29]           return super().build_wheel(wheel_directory, config_settings, metadata_directory)
+[15:10:29]                  ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\build_meta.py", line 441, in build_wheel
+[15:10:29]           return _build(['bdist_wheel', '--dist-info-dir', str(metadata_directory)])
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\build_meta.py", line 429, in _build
+[15:10:29]           return self._build_with_temp_dir(
+[15:10:29]                  ~~~~~~~~~~~~~~~~~~~~~~~~~^
+[15:10:29]               cmd,
+[15:10:29]               ^^^^
+[15:10:29]           ...<3 lines>...
+[15:10:29]               self._arbitrary_args(config_settings),
+[15:10:29]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[15:10:29]           )
+[15:10:29]           ^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\build_meta.py", line 410, in _build_with_temp_dir
+[15:10:29]           self.run_setup()
+[15:10:29]           ~~~~~~~~~~~~~~^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-install-mvixszci\pillow_e5cc18353a3e49feaf0c9dc38c0dc66c\_custom_build\backend.py", line 20, in run_setup
+[15:10:29]           return super().run_setup(setup_script)
+[15:10:29]                  ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+[15:10:29]         File "C:\Users\runneradmin\AppData\Local\Temp\pip-build-env-qnopayt_\overlay\Lib\site-packages\setuptools\build_meta.py", line 317, in run_setup
+[15:10:29]           exec(code, locals())  # noqa: S102 # exec is intentional here
+[15:10:29]           ~~~~^^^^^^^^^^^^^^^^
+[15:10:29]         File "<string>", line 1118, in <module>
+[15:10:29]       RequiredDependencyException:
+[15:10:29]       
+[15:10:29]       The headers or library files could not be found for zlib,
+[15:10:29]       a required dependency when compiling Pillow from source.
+[15:10:29]       
+[15:10:29]       Please see the install instructions at:
+[15:10:29]          https://pillow.readthedocs.io/en/latest/installation/basic-installation.html
+[15:10:29]       
+[15:10:29]       
+[15:10:29]       <string>:64: RuntimeWarning: Pillow 12.1.1 does not support Python 3.15 and does not provide prebuilt Windows binaries. We do not recommend building from source on Windows.
+[15:10:29]       [end of output]
+[15:10:29]   
+[15:10:29]   note: This error originates from a subprocess, and is likely not a problem with pip.
+[15:10:29]   ERROR: Failed building wheel for pillow
+[15:10:29] Failed to build pillow
+[15:10:29] error: failed-wheel-build-for-install
+[15:10:29] 
+[15:10:29] × Failed to build installable wheels for some pyproject.toml based projects
+[15:10:29] ╰─> pillow
+[15:10:29] Traceback (most recent call last):
+[15:10:29]   File "C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yagua中文版\main.py", line 8, in <module>
+[15:10:29]     from app.main import main
+[15:10:29]   File "C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yagua中文版\app\main.py", line 13, in <module>
+[15:10:29]     import customtkinter as ctk
+[15:10:29] ModuleNotFoundError: No module named 'customtkinter'
+[15:10:29] Press any key to continue . . . 
+[15:10:29] === Yagua 首启验证失败 ❌ 卡在第 3 步附近: 断言失败: 900 秒内 GUI 主窗口未出现（首启装依赖或启动失败，看 bat 日志）
+[15:10:29] 已清理 python/cmd 进程（runner 随后销毁）

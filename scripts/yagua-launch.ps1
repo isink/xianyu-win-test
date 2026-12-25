@@ -130,6 +130,12 @@ try {
     }
 
     Step '按买家路径启动 bat，等 GUI 主窗口出现（超时 900s，含首启装依赖）' {
+        # 环境约束（第 1 轮实测教训）：runner 的 py -3 默认抓最新版（当时是 3.15），
+        # 而交付包 requirements-lite 钉的 Pillow 12.1.1 不支持 3.15、无预编译轮子，
+        # pip 源码编译必失败。用 PY_PYTHON3=3.13 让 py 启动器按产品说明的受支持
+        # 版本（3.12/3.13）选——这模拟的是按说明装了 3.13 的买家，未改动产品本体。
+        $env:PY_PYTHON3 = '3.13'
+        Log '已设 PY_PYTHON3=3.13（模拟按说明装 3.13 的买家；bat 的 py -3 在买家机上抓最新版的风险另行记录）'
         $batLog = Join-Path $WorkRoot 'bat-output.log'
         $bat = Join-Path $script:AppDir '启动-Windows.bat'
         $cmdLine = 'call "{0}" > "{1}" 2>&1' -f $bat, $batLog
