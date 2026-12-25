@@ -217,6 +217,9 @@ print(json.dumps({
 }, ensure_ascii=False))
 '@
         Set-Content -Path $smokePy -Value $smokeCode -Encoding UTF8
+        # python 把「脚本所在目录」放 sys.path 首位而非工作目录，必须用 PYTHONPATH
+        # 把应用目录喂进去，否则 import app 失败（第 2 轮实测教训）
+        $env:PYTHONPATH = $script:AppDir
         $smokeLog = Join-Path $smokeDir 'smoke-output.log'
         $p = Start-Process -FilePath $venvPy -ArgumentList ('"{0}" "{1}"' -f $smokePy, $smokeDir) `
                  -WorkingDirectory $script:AppDir -NoNewWindow -Wait -PassThru `

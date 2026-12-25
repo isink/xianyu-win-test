@@ -1,0 +1,38 @@
+[15:12:02] === STEP 1: 解压交付 zip 并定位启动脚本 ===
+[15:12:02] zip 大小: 90640642 字节
+[15:12:04] 应用目录: C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\Yagua中文版
+[15:12:04] --- STEP 1 OK ---
+[15:12:04] === STEP 2: 记录 Python 环境（bat 依赖 py 启动器或 python） ===
+[15:12:04] py -0p:
+-V:3.15 *        C:\hostedtoolcache\windows\Python\3.15.3\x64\python.exe
+ -V:3.14          C:\hostedtoolcache\windows\Python\3.14.11\x64\python.exe
+ -V:3.13          C:\hostedtoolcache\windows\Python\3.13.17\x64\python.exe
+ -V:3.12          C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe
+ -V:3.11          C:\hostedtoolcache\windows\Python\3.11.9\x64\python.exe
+[15:12:04] py 启动器存在: True；python 命令存在: True
+[15:12:04] --- STEP 2 OK ---
+[15:12:04] === STEP 3: 按买家路径启动 bat，等 GUI 主窗口出现（超时 900s，含首启装依赖） ===
+[15:12:04] 已设 PY_PYTHON3=3.13（模拟按说明装 3.13 的买家；bat 的 py -3 在买家机上抓最新版的风险另行记录）
+[15:12:04] bat 已启动，开始轮询 GUI 窗口（进程名 python 且 MainWindowHandle 非 0）
+[15:12:34] GUI 窗口出现：进程 7100，标题 'Yagua - 图像处理'
+[15:12:42] --- STEP 3 OK ---
+[15:12:42] === STEP 4: UIA 记录窗口信息（Tk 暴露有限，仅记录不硬断言） ===
+[15:12:43] 窗口标题: 'Yagua - 图像处理'，类名: TkTopLevel
+[15:12:43] UIA 后代控件数: 149（Tk 界面通常很少，仅供参考）
+[15:12:43] --- STEP 4 OK ---
+[15:12:43] === STEP 5: 截主窗口图 ===
+[15:12:45] 窗口尺寸: 1040x736（位置 -8,-8）
+[15:12:45] PrintWindow(0) 返回: True
+[15:12:45] 截图采样不同颜色数: 45
+[15:12:45] 截图已存: D:\a\xianyu-win-test\xianyu-win-test\scripts\..\artifacts\yagua\yagua-main-window.png
+[15:12:45] --- STEP 5 OK ---
+[15:12:45] === STEP 6: 最小功能冒烟：venv python 直调压缩模块处理一张测试图 ===
+[15:12:45] 冒烟退出码: 1
+[15:12:45] 冒烟 stdout: 
+[15:12:45] 冒烟 stderr: Traceback (most recent call last):
+  File "C:\Users\runneradmin\AppData\Local\Temp\yagua-delivery-test\smoke\smoke.py", line 16, in <module>
+    from app.modules.compress import batch_comprimir
+ModuleNotFoundError: No module named 'app'
+
+[15:12:45] === Yagua 首启验证失败 ❌ 卡在第 6 步附近: 断言失败: 冒烟脚本退出码非 0: 1
+[15:12:45] 已清理 python/cmd 进程（runner 随后销毁）
