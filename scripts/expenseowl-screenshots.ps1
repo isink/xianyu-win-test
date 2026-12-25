@@ -247,7 +247,7 @@ try {
         $client.DefaultRequestHeaders.Add('Cookie', (Get-CookieHeader))
         $mp = New-Object System.Net.Http.MultipartFormDataContent
         $bytes = [System.IO.File]::ReadAllBytes($ReceiptPath)
-        $content = New-Object System.Net.Http.ByteArrayContent($bytes)
+        $content = New-Object System.Net.Http.ByteArrayContent -ArgumentList (,$bytes)
         $content.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::Parse('image/png')
         $mp.Add($content, 'file', '购物小票.png')
         $resp = $client.PostAsync("$Base/api/spaces/$($script:SpaceId)/transactions/$($script:ReceiptTxId)/attachments", $mp).Result
