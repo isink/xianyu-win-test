@@ -1,0 +1,37 @@
+# Actual Budget GUI 全流程点击补验（实验性）
+# 在 windows-latest 上：下载官方 v26.12.0 → 校验 → 静默安装 → 启动 →
+# 点 Start（默认 localhost:5007）→ 新建账本文件 → 尝试切语言 zh-Hans →
+# 新建中文账户 → 记一笔中文支出 → 预算页/报表页截图。每步截图存 artifact，
+# 走到哪步算哪步，卡住的步骤在日志里如实记录（选择器找不到也是有效结论）。
+# 已知限制：runner 桌面 1024x768、无真实 GPU（软件渲染）；这仍是第一道筛，
+# 最终视觉验收留真桌面复核。
+# 触发：手动（workflow_dispatch）。结果：Actions 运行页 → Artifacts 下载
+# actual-gui-flow 日志包（step0..step7 截图 / gui-flow-results.log）。
+name: Actual GUI Flow (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gui-flow:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Drive Actual GUI flow (server start, file, language, account, transaction)
+        shell: pwsh
+        run: ./scripts/actual-gui-flow.ps1
+
+      - name: Upload GUI flow artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-gui-flow-${{ github.run_number }}
+          path: artifacts/actual-gui/
+          if-no-files-found: warn
+          retention-days: 30

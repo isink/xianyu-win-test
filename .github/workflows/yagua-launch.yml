@@ -1,0 +1,37 @@
+# Yagua 电商图片工作台（中文版）Windows 首启验证
+# 在 windows-latest 上：解压仓库内交付 zip 草案 → 按买家路径双击等价启动
+# 「启动-Windows.bat」（首启自动建 venv + 装轻量依赖）→ 等 Tk GUI 主窗口出现 →
+# UIA 记录 + PrintWindow 截主窗口图 → venv python 直调压缩模块做最小功能冒烟。
+# 断言口径：bat 首启全程跑通、GUI 起来且截图非空白、压缩输出文件生成且变小。
+# 已知限制：runner 是 Windows Server 2025、桌面 1024x768、无真实 GPU；
+# 这是第一道筛，最终视觉验收仍需真桌面复核。
+# 触发：手动（workflow_dispatch）。结果：Actions 运行页 → Artifacts 下载
+# yagua-launch 日志包（yagua-main-window.png / yagua-results.log）。
+name: Yagua Launch (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: First-launch verification of Yagua delivery zip
+        shell: pwsh
+        run: ./scripts/yagua-launch.ps1
+
+      - name: Upload launch artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yagua-launch-${{ github.run_number }}
+          path: artifacts/yagua/
+          if-no-files-found: warn
+          retention-days: 30
