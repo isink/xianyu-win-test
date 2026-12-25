@@ -1,0 +1,100 @@
+[15:15:28] === STEP 1: 下载并校验官方安装包 ===
+[15:15:30] 下载+校验通过（135022442 字节）
+[15:15:30] --- STEP 1 OK ---
+[15:15:30] === STEP 2: 静默安装并定位主程序 ===
+[15:15:47] 安装器退出码: 0
+[15:15:47] 主程序: C:\Users\runneradmin\AppData\Local\Programs\desktop-electron\Actual.exe
+[15:15:47] --- STEP 2 OK ---
+[15:15:47] === STEP 3: 启动并等首启配置页 ===
+[15:15:59] 主窗口句柄: 196676
+[15:15:59] --- STEP 3 OK ---
+[15:16:00] --- UIA 清单 [首启配置页]：共 9 个后代控件 ---
+[15:16:00]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:16:00] 截图已存: step0-config.png
+[15:16:00] === FLOW 1: 点击 Start 启动内置服务器（默认 localhost:5007） ===
+[15:16:00] 已 Invoke 点击 'Start'
+[15:16:03] 等到了 [服务器启动后的下一层界面]：控件 'Welcome to Actual!'
+[15:16:04] 5007 端口监听: True
+[15:16:04] --- FLOW 1 REACHED ---
+[15:16:04] 截图已存: step1-after-start.png
+[15:16:04] --- UIA 清单 [Start 之后]：共 26 个后代控件 ---
+[15:16:04]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:16:04]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:16:04]   [Text] 'Welcome to Actual!' aid='' @(287,199) 450x50
+[15:16:04]   [Text] 'Actual is a super fast privacy-focused app for managing your finances. To secure your data, you'll need to set a password for your server.' aid='' @(287,270) 424x69
+[15:16:04]   [Text] 'Consider opening ' aid='' @(287,357) 139x21
+[15:16:04]   [Hyperlink] 'our tour' aid='' @(425,357) 61x21
+[15:16:04]   [Text] ' in a new tab for some guidance on what to do when you've set your password.' aid='' @(287,357) 441x45
+[15:16:04]   [Edit] 'Password' aid='' @(287,433) 450x40
+[15:16:04]   [Edit] 'Confirm password' aid='' @(287,482) 450x40
+[15:16:04]   [CheckBox] 'Show password' aid='' @(291,548) 13x14
+[15:16:04]   [Button] 'Try Demo' aid='react-aria412944692-_r_a_' @(602,541) 80x30
+[15:16:04]   [Button] 'OK' aid='react-aria412944692-_r_c_' @(696,541) 41x29
+[15:16:04]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:16:04]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:16:04]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:16:04]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:16:04] === FLOW 2: 新建账本文件（路过密码/加密页选跳过） ===
+[15:16:04] 未见新建文件入口，可能已直接进主界面或停在文件列表，继续按现状处理
+[15:16:04] 已给第一个文本框填入账本名「我的账本」
+[15:16:04] 已 Invoke 点击 'OK'
+[15:16:10] 已给第一个文本框填入账本名「我的账本」
+[15:16:10] 已 Invoke 点击 'OK'
+[15:16:16] 已给第一个文本框填入账本名「我的账本」
+[15:16:16] 已 Invoke 点击 'OK'
+[15:17:23] 等待超时（60s）未见 [主界面标志控件] 候选: Budget / Add account / Accounts / Reports / Spending / 我的账本
+[15:17:23] --- FLOW 2 BLOCKED: 断言失败: 未检测到主界面标志（Budget/Add account/账本名），可能仍停在文件层 ---
+[15:17:23] 截图已存: step2-file.png
+[15:17:23] --- UIA 清单 [文件层之后]：共 27 个后代控件 ---
+[15:17:23]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:17:23]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:17:23]   [Text] 'Welcome to Actual!' aid='' @(287,179) 450x50
+[15:17:23]   [Text] 'Actual is a super fast privacy-focused app for managing your finances. To secure your data, you'll need to set a password for your server.' aid='' @(287,250) 424x69
+[15:17:23]   [Text] 'Consider opening ' aid='' @(287,337) 139x21
+[15:17:23]   [Hyperlink] 'our tour' aid='' @(425,337) 61x21
+[15:17:23]   [Text] ' in a new tab for some guidance on what to do when you've set your password.' aid='' @(287,337) 441x45
+[15:17:23]   [Text] 'Passwords do not match' aid='' @(287,403) 175x20
+[15:17:23]   [Edit] 'Password' aid='' @(287,453) 450x40
+[15:17:23]   [Edit] 'Confirm password' aid='' @(287,502) 450x40
+[15:17:23]   [CheckBox] 'Show password' aid='' @(291,568) 13x14
+[15:17:23]   [Button] 'Try Demo' aid='react-aria412944692-_r_a_' @(602,561) 80x30
+[15:17:23]   [Button] 'OK' aid='react-aria412944692-_r_c_' @(696,561) 41x29
+[15:17:23]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:17:23]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:17:23]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:17:23]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:17:23] === FLOW 3: 设置页切换语言为简体中文 ===
+[15:17:23] --- FLOW 3 BLOCKED: 断言失败: 主界面没找到 Settings 入口 ---
+[15:17:23] 截图已存: step3-language.png
+[15:17:23] --- UIA 清单 [语言切换后]：共 27 个后代控件 ---
+[15:17:23]   [Pane] 'Actual' aid='' @(0,23) 1024x697
+[15:17:23]   [Document] 'Actual' aid='RootWebArea' @(0,23) 1024x697
+[15:17:23]   [Text] 'Welcome to Actual!' aid='' @(287,179) 450x50
+[15:17:23]   [Text] 'Actual is a super fast privacy-focused app for managing your finances. To secure your data, you'll need to set a password for your server.' aid='' @(287,250) 424x69
+[15:17:23]   [Text] 'Consider opening ' aid='' @(287,337) 139x21
+[15:17:23]   [Hyperlink] 'our tour' aid='' @(425,337) 61x21
+[15:17:23]   [Text] ' in a new tab for some guidance on what to do when you've set your password.' aid='' @(287,337) 441x45
+[15:17:23]   [Text] 'Passwords do not match' aid='' @(287,403) 175x20
+[15:17:23]   [Edit] 'Password' aid='' @(287,453) 450x40
+[15:17:23]   [Edit] 'Confirm password' aid='' @(287,502) 450x40
+[15:17:23]   [CheckBox] 'Show password' aid='' @(291,568) 13x14
+[15:17:23]   [Button] 'Try Demo' aid='react-aria412944692-_r_a_' @(602,561) 80x30
+[15:17:23]   [Button] 'OK' aid='react-aria412944692-_r_c_' @(696,561) 41x29
+[15:17:23]   [Text] 'Using server: ' aid='' @(369,689) 87x16
+[15:17:23]   [Text] 'http://localhost:5007' aid='' @(455,689) 137x16
+[15:17:23]   [Hyperlink] 'Change' aid='' @(606,689) 48x16
+[15:17:23]   [Text] 'App: v26.12.0 | Server: v26.12.0' aid='' @(814,689) 193x16
+[15:17:23] === FLOW 4: 新建账户（中文名） ===
+[15:17:23] --- FLOW 4 BLOCKED: 断言失败: 没找到新建账户入口 ---
+[15:17:23] 截图已存: step4-account.png
+[15:17:23] === FLOW 5: 记一笔中文支出（午餐 25） ===
+[15:17:24] --- FLOW 5 BLOCKED: 断言失败: 没找到 Add transaction 入口（可能需先点进账户页） ---
+[15:17:24] 截图已存: step5-transaction.png
+[15:17:24] === FLOW 6: 打开预算页 ===
+[15:17:24] --- FLOW 6 BLOCKED: 断言失败: 导航里没找到 Budget ---
+[15:17:24] 截图已存: step6-budget.png
+[15:17:24] === FLOW 7: 打开报表页 ===
+[15:17:24] --- FLOW 7 BLOCKED: 断言失败: 导航里没找到 Reports ---
+[15:17:24] 截图已存: step7-reports.png
+[15:17:24] === GUI 流程补验汇总：到达 FLOW 1 / 7（1=Start 2=建文件/主界面 3=语言 4=账户 5=记账 6=预算 7=报表） ===
+[15:17:24] 已清理 Actual 进程（runner 随后销毁）

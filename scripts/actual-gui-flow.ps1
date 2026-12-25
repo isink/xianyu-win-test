@@ -270,7 +270,32 @@ try {
     [void](Dump-Ui 'Start 之后')
 
     # ---------- FLOW 2: 新建账本文件 ----------
-    $flow2 = TryStep 2 '新建账本文件（路过密码/加密页选跳过）' {
+    $flow2 = TryStep 2 '新建账本文件（先过服务器密码页，再建文件）' {
+        # 第 1 轮实测：Start 后先到「Welcome to Actual!」服务器密码页（Password +
+        # Confirm password + OK，无跳过）——必须先设一个测试密码才能进文件层。
+        $items = Get-UiTree
+        $pwEdit  = $items | Where-Object { $_.Type -eq 'Edit' -and $_.Name -eq 'Password' } | Select-Object -First 1
+        $pwEdit2 = $items | Where-Object { $_.Type -eq 'Edit' -and $_.Name -eq 'Confirm password' } | Select-Object -First 1
+        if ($pwEdit -and $pwEdit2) {
+            Log '检测到服务器密码页，给两个密码框填同一测试密码'
+            foreach ($e in @($pwEdit, $pwEdit2)) {
+                try {
+                    $vp = $e.El.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+                    $vp.SetValue('Test1234!')
+                } catch {
+                    [WinGui]::ClickAt($e.X + 40, $e.Y + [int]($e.H/2))
+                    [System.Windows.Forms.SendKeys]::SendWait('Test1234!')
+                }
+            }
+            Start-Sleep -Seconds 1
+            $items = Get-UiTree
+            $okBtn = Find-ByName $items @('OK')
+            Assert ($null -ne $okBtn) '密码页没找到 OK 按钮'
+            Click-Item $okBtn
+            $after = Wait-ForNames @('Create new file','Create a file','Create file','Get started','Open file','Budget','Upload file') 90 '设密码后的文件层界面'
+            Assert ($null -ne $after) '设完服务器密码后未进入文件层'
+            Log '服务器密码已设，进入文件层'
+        }
         $items = Get-UiTree
         $create = Find-ByName $items @('Create new file','Create a new file','Create a new budget','Create file','New file','Get started')
         if ($create) { Click-Item $create; Start-Sleep -Seconds 6 }
@@ -280,7 +305,7 @@ try {
             $items = Get-UiTree
             $skip = Find-ByName $items @('Skip','No password','Continue without','Don''t set','Not now')
             if ($skip) { Log "第 $round 轮见跳过类按钮 '$($skip.Name)'，点击"; Click-Item $skip; Start-Sleep -Seconds 5; continue }
-            $edit = $items | Where-Object { $_.Type -eq 'Edit' } | Select-Object -First 1
+            $edit = $items | Where-Object { $_.Type -eq 'Edit' -and $_.Name -notlike '*assword*' } | Select-Object -First 1
             if ($edit) {
                 try {
                     $vp = $edit.El.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
