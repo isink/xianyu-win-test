@@ -1,0 +1,194 @@
+﻿# ExpenseOwl Tauri 壳 Windows 真机冒烟（GitHub Actions windows-latest）
+#
+# 前置：同一 job 已完成 `npx tauri build`，NSIS 安装包位于
+# tauri-pilot/src-tauri/target/release/bundle/nsis/*-setup.exe。
+# 流程：静默安装 → 启动壳 → 断言 sidecar 进程在跑 → 断言数据目录落在
+# %APPDATA%\com.expenseowl.pilot（config/data）→ 从 sidecar 监听端口取
+# /api/health 与首页 HTML → 等主窗口 → UIA + PrintWindow 截图（应为登录/首启页）。
+#
+# 限制同 actual-install：1024x768、软件渲染；这只是第一道筛，最终视觉验收留真桌面。
+
+[CmdletBinding()]
+param(
+    [string]$BundleDir   = (Join-Path $PSScriptRoot '..\tauri-pilot\src-tauri\target\release\bundle\nsis'),
+    [string]$ArtifactDir = (Join-Path $PSScriptRoot '..\artifacts\tauri')
+)
+
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force -Path $ArtifactDir | Out-Null
+$ResultLog = Join-Path $ArtifactDir 'tauri-results.log'
+$ShotPath  = Join-Path $ArtifactDir 'main-window.png'
+$PagePath  = Join-Path $ArtifactDir 'index-page.html'
+
+$script:StepNo = 0
+function Log([string]$Msg) {
+    $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $Msg
+    Write-Host $line
+    Add-Content -Path $ResultLog -Value $line -Encoding UTF8
+}
+function Step([string]$Name, [scriptblock]$Body) {
+    $script:StepNo++
+    Log ("=== STEP {0}: {1} ===" -f $script:StepNo, $Name)
+    & $Body
+    Log ("--- STEP {0} OK ---" -f $script:StepNo)
+}
+function Assert([bool]$Cond, [string]$Msg) {
+    if (-not $Cond) { throw "断言失败: $Msg" }
+}
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WinCapT {
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd, int nCmdShow);
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+}
+'@
+Add-Type -AssemblyName System.Drawing
+
+function Save-WindowScreenshot([IntPtr]$Hwnd, [string]$OutPath) {
+    $rect = New-Object WinCapT+RECT
+    Assert ([WinCapT]::GetWindowRect($Hwnd, [ref]$rect)) 'GetWindowRect 失败'
+    $w = $rect.Right - $rect.Left; $h = $rect.Bottom - $rect.Top
+    Log "窗口尺寸: ${w}x${h}"
+    Assert ($w -gt 100 -and $h -gt 100) "窗口尺寸异常: ${w}x${h}"
+    $bmp = New-Object System.Drawing.Bitmap($w, $h)
+    $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+    $hdc = $gfx.GetHdc()
+    $ok  = [WinCapT]::PrintWindow($Hwnd, $hdc, 2)
+    $gfx.ReleaseHdc($hdc); $gfx.Dispose()
+    Log "PrintWindow 返回: $ok"
+    $colors = New-Object 'System.Collections.Generic.HashSet[int]'
+    for ($x = 0; $x -lt $w; $x += [math]::Max(1, [int]($w / 40))) {
+        for ($y = 0; $y -lt $h; $y += [math]::Max(1, [int]($h / 40))) {
+            [void]$colors.Add($bmp.GetPixel($x, $y).ToArgb())
+        }
+    }
+    Log "截图采样不同颜色数: $($colors.Count)"
+    if ($colors.Count -lt 8) {
+        Log 'PrintWindow 疑似空白，改用整屏 CopyFromScreen 兜底'
+        Add-Type -AssemblyName System.Windows.Forms
+        $bmp.Dispose()
+        $bmp = New-Object System.Drawing.Bitmap($rect.Right, $rect.Bottom)
+        $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+        $gfx.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+        $gfx.Dispose()
+        $crop = $bmp.Clone((New-Object System.Drawing.Rectangle($rect.Left, $rect.Top, $w, $h)), $bmp.PixelFormat)
+        $bmp.Dispose(); $bmp = $crop
+    }
+    $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+    Assert (Test-Path $OutPath) '截图未生成'
+    Log "截图已存: $OutPath"
+}
+
+try {
+    $script:Installer = $null
+    Step '定位 NSIS 安装包' {
+        $found = Get-ChildItem -Path $BundleDir -Filter '*-setup.exe' -File -ErrorAction SilentlyContinue |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        Assert ($null -ne $found) "bundle 目录没有 *-setup.exe: $BundleDir"
+        $script:Installer = $found.FullName
+        Log "安装包: $($script:Installer)（$($found.Length) 字节）"
+        Copy-Item $script:Installer (Join-Path $ArtifactDir $found.Name) -Force
+    }
+
+    $script:MainExe = $null
+    Step '静默安装（NSIS /S）并定位主程序' {
+        $p = Start-Process -FilePath $script:Installer -ArgumentList '/S' -PassThru -Wait
+        Log "安装器退出码: $($p.ExitCode)"
+        $candidates = @(
+            (Join-Path $env:LOCALAPPDATA 'ExpenseOwl\ExpenseOwl.exe'),
+            (Join-Path $env:ProgramFiles 'ExpenseOwl\ExpenseOwl.exe')
+        )
+        $deadline = (Get-Date).AddSeconds(120)
+        while ((Get-Date) -lt $deadline -and -not $script:MainExe) {
+            foreach ($c in $candidates) { if (Test-Path $c) { $script:MainExe = $c; break } }
+            if (-not $script:MainExe) {
+                $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'ExpenseOwl.exe' -File -ErrorAction SilentlyContinue |
+                        Where-Object { $_.FullName -ne $script:Installer }
+                $first = $hits | Select-Object -First 1
+                if ($first) { $script:MainExe = $first.FullName }
+            }
+            if (-not $script:MainExe) { Start-Sleep -Seconds 4 }
+        }
+        Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 ExpenseOwl.exe'
+        Log "主程序: $($script:MainExe)"
+        $sidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl.exe'
+        Log "sidecar 同目录文件存在: $(Test-Path $sidecarPath)（$sidecarPath）"
+        Assert (Test-Path $sidecarPath) '安装目录里没有 sidecar expenseowl.exe'
+    }
+
+    $script:Hwnd = [IntPtr]::Zero
+    Step '启动壳并等主窗口（超时 90s）' {
+        Start-Process -FilePath $script:MainExe
+        $deadline = (Get-Date).AddSeconds(90)
+        while ((Get-Date) -lt $deadline -and $script:Hwnd -eq [IntPtr]::Zero) {
+            Start-Sleep -Seconds 2
+            $proc = Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if ($proc) { $script:Hwnd = $proc.MainWindowHandle }
+        }
+        Assert ($script:Hwnd -ne [IntPtr]::Zero) '90 秒内主窗口未出现'
+        [void][WinCapT]::ShowWindowAsync($script:Hwnd, 3)
+        Log "主窗口句柄: $($script:Hwnd)"
+    }
+
+    $script:Port = 0
+    Step '断言 sidecar 在跑 + 数据目录 + 健康检查（超时 60s）' {
+        $deadline = (Get-Date).AddSeconds(60)
+        $dataRoot = Join-Path $env:APPDATA 'com.expenseowl.pilot'
+        $okAll = $false
+        while ((Get-Date) -lt $deadline -and -not $okAll) {
+            Start-Sleep -Seconds 2
+            $svc = Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $svc) { Log '等待 sidecar 进程…'; continue }
+            $conns = Get-NetTCPConnection -OwningProcess $svc.Id -State Listen -ErrorAction SilentlyContinue
+            if (-not $conns) { Log '等待 sidecar 监听端口…'; continue }
+            $script:Port = ($conns | Select-Object -First 1).LocalPort
+            try {
+                $health = Invoke-WebRequest -Uri "http://127.0.0.1:$($script:Port)/api/health" -TimeoutSec 5 -ErrorAction Stop
+                if ($health.StatusCode -eq 200) { $okAll = $true }
+            } catch { Log "健康检查未通: $($_.Exception.Message)" }
+        }
+        Assert ($okAll) 'sidecar 未在 60 秒内通过健康检查'
+        Log "sidecar 端口: $($script:Port)"
+        Log "数据根目录: $dataRoot（存在: $(Test-Path $dataRoot)）"
+        Assert (Test-Path (Join-Path $dataRoot 'config')) 'app_data_dir 下没有 config 目录'
+        Assert (Test-Path (Join-Path $dataRoot 'data')) 'app_data_dir 下没有 data 目录'
+        Get-ChildItem -Path $dataRoot -Recurse -ErrorAction SilentlyContinue |
+            ForEach-Object { Log "  落盘: $($_.FullName)" }
+    }
+
+    Step '取首页 HTML 存证（应为登录/首启页）' {
+        $page = Invoke-WebRequest -Uri "http://127.0.0.1:$($script:Port)/" -TimeoutSec 10 -ErrorAction Stop
+        $page.Content | Out-File -FilePath $PagePath -Encoding UTF8
+        Log "首页长度: $($page.Content.Length)；含 ExpenseOwl 字样: $($page.Content -match 'ExpenseOwl|expenseowl')"
+        Assert ($page.Content.Length -gt 200) '首页内容过短，疑似没渲染'
+    }
+
+    Step '等 WebView 导航完成并截图' {
+        Start-Sleep -Seconds 8
+        Add-Type -AssemblyName UIAutomationClient
+        $el = [System.Windows.Automation.AutomationElement]::FromHandle($script:Hwnd)
+        Assert ($null -ne $el) 'UIA 取不到主窗口'
+        Log "窗口标题: '$($el.Current.Name)'"
+        $all = $el.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                           [System.Windows.Automation.Condition]::TrueCondition)
+        Log "UIA 后代控件数: $($all.Count)"
+        Save-WindowScreenshot -Hwnd $script:Hwnd -OutPath $ShotPath
+    }
+
+    Log '=== Tauri 壳冒烟通过 ✅（装得上、起得来、sidecar 在跑、界面渲染） ==='
+    $exitCode = 0
+} catch {
+    Log ("=== Tauri 壳冒烟失败 ❌ 卡在第 {0} 步附近: {1}" -f $script:StepNo, $_.Exception.Message)
+    $exitCode = 1
+} finally {
+    Get-Process -Name 'ExpenseOwl' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Process -Name 'expenseowl' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Log '已清理进程'
+}
+exit $exitCode

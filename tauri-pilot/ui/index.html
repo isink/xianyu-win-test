@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ExpenseOwl · 报销台账</title>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background:#0f2e23; color:#e8f5ee;
+         display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }
+  .box { text-align:center; }
+  .spin { width:42px; height:42px; margin:0 auto 18px; border-radius:50%;
+          border:4px solid rgba(255,255,255,.2); border-top-color:#7fd6a8;
+          animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  p { opacity:.85; line-height:1.7; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="spin"></div>
+    <h2>正在启动报销台账…</h2>
+    <p>本地服务启动完成后将自动进入登录页。<br>数据只保存在本机，不上传云端。</p>
+  </div>
+</body>
+</html>

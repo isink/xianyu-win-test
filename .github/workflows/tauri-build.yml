@@ -1,0 +1,65 @@
+# ExpenseOwl Tauri 壳试点（Windows 云机构建 + 冒烟）
+# 在 windows-latest 上：把 files/expenseowl-win64.exe（已验正确版）放进
+# tauri-pilot 的 sidecar 位置 → npm install → npx tauri build（NSIS）→
+# 静默安装并冒烟（sidecar 进程/数据目录/健康检查/窗口截图）。
+# 触发：手动。产物：Actions → Artifacts「tauri-pilot-<run>」（安装包/截图/日志/首页HTML）。
+name: Tauri Build+Smoke (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tauri:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tauri-pilot/src-tauri
+
+      - name: Place sidecar (Windows)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path tauri-pilot/src-tauri/binaries | Out-Null
+          Copy-Item files/expenseowl-win64.exe tauri-pilot/src-tauri/binaries/expenseowl-x86_64-pc-windows-msvc.exe -Force
+          $h = (Get-FileHash tauri-pilot/src-tauri/binaries/expenseowl-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "sidecar sha256 = $h"
+          if ($h -ne '3e4e6bdd1a2a75a4add798a90322f5caec099253549bad4db419d20b085b5670') { throw 'sidecar 不是已验正确版' }
+
+      - name: Install Tauri CLI deps
+        shell: pwsh
+        working-directory: tauri-pilot
+        run: npm install --no-audit --no-fund
+
+      - name: Tauri build (NSIS)
+        shell: pwsh
+        working-directory: tauri-pilot
+        run: npx tauri build
+
+      - name: Smoke test (install + launch + screenshot)
+        shell: pwsh
+        run: ./scripts/tauri-smoke.ps1
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-pilot-${{ github.run_number }}
+          path: artifacts/tauri/
+          if-no-files-found: warn
+          retention-days: 30

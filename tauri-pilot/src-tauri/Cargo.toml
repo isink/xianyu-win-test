@@ -1,0 +1,19 @@
+[package]
+name = "expenseowl-tauri"
+version = "5.2.1"
+description = "ExpenseOwl Tauri shell pilot (sidecar)"
+edition = "2021"
+
+[lib]
+name = "expenseowl_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+
+[profile.release]
+strip = true

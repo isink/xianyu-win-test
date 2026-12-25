@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"pilot default capabilities: core + sidecar execute","identifier":"default","permissions":["core:default",{"allow":[{"name":"binaries/expenseowl","sidecar":true}],"identifier":"shell:allow-execute"}],"windows":["main"]}
