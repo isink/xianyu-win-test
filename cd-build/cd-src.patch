@@ -1,0 +1,454 @@
+diff --git a/changedetectionio/blueprint/settings/templates/settings.html b/changedetectionio/blueprint/settings/templates/settings.html
+index 8e6fe30..d6e6102 100644
+--- a/changedetectionio/blueprint/settings/templates/settings.html
++++ b/changedetectionio/blueprint/settings/templates/settings.html
+@@ -401,46 +401,6 @@ nav
+ 
+             </div>
+             <div class="tab-pane-inner" id="proxies">
+-                <div id="recommended-proxy">
+-                    <div>
+-                        <img style="height: 2em;" src="{{url_for('static_content', group='images', filename='brightdata.svg')}}" alt="BrightData Proxy Provider">
+-                        <p>BrightData offer world-class proxy services, "Data Center" proxies are a very affordable way to proxy your requests, whilst <strong><a href="https://brightdata.grsm.io/n0r16zf7eivq">WebUnlocker</a></strong> can help <a href="https://brightdata.grsm.io/n0r16zf7eivq">solve most CAPTCHAs and <code>403 Access denied</code></a></p>
+-                        <p>
+-                            BrightData offer many <a href="https://brightdata.com/proxy-types" target="new">many different types of proxies</a>, it is worth reading about what is best for your use-case.
+-                        </p>
+-
+-                        <p>
+-                            When you have <a href="https://brightdata.grsm.io/n0r16zf7eivq">registered</a>, visit the WebUnlocker tab in BrightData and copy+paste the access Proxy URL into the "Extra Proxies" boxes below, then you can assign a <a href="{{ url_for('tags.tags_overview_page') }}">new watch group</a> to use that proxy.<br>
+-                        </p>
+-                        <p>When you sign up using <a href="https://brightdata.grsm.io/n0r16zf7eivq">https://brightdata.grsm.io/n0r16zf7eivq</a> BrightData will match any first deposit up to $150</p>
+-                    </div>
+-                    <div>
+-                        <img style="height: 2em;"
+-                             src="{{url_for('static_content', group='images', filename='oxylabs.svg')}}"
+-                             alt="Oxylabs Proxy Provider">
+-                        <p>
+-                            Collect public data at scale with industry-leading web scraping solutions and the world’s
+-                            largest ethical proxy network.
+-                        </p>
+-                        <p>
+-                            Oxylabs also provide a <a href="https://oxylabs.io/products/web-unblocker"><strong>WebUnlocker</strong></a>
+-                            proxy that bypasses sophisticated anti-bot systems, so you don’t have to.<br>
+-                        </p>
+-                        <p>
+-                            Serve over <a href="https://oxylabs.io/location-proxy">195 countries</a>, providing <a
+-                                href="https://oxylabs.io/products/residential-proxy-pool">Residential</a>, <a
+-                                href="https://oxylabs.io/products/mobile-proxies">Mobile</a> and <a
+-                                href="https://oxylabs.io/products/rotating-isp-proxies">ISP proxies</a> and much more.
+-                        </p>
+-                        <p>
+-                            Use the promo code <strong>boost35</strong> with this link <a href="https://oxylabs.go2cloud.org/SH2d">https://oxylabs.go2cloud.org/SH2d</a> for 35% off Residential, Mobile proxies, Web Unblocker, and Scraper APIs. Built-in proxies enable you to access data from all around the world and help overcome anti-bot solutions.
+-
+-                        </p>
+-
+-                        
+-                    </div>
+-                </div>
+-
+                 <p><strong>{{ _('Tip') }}</strong>: {{ _('"Residential" and "Mobile" proxy type can be more successful than "Data Center" for blocked websites.') }}</p>
+ 
+                 {% if private_endpoint_warnings %}
+@@ -455,8 +415,8 @@ nav
+                 </div>
+                 <div class="pure-control-group" id="extra-browsers-setting">
+                     <p>
+-                    <span class="pure-form-message-inline"><i>Extra Browsers</i> can be attached to further defeat CAPTCHA's on websites that are particularly hard to scrape.</span><br>
+-                    <span class="pure-form-message-inline">Simply paste the connection address into the box, <a href="https://changedetection.io/tutorial/using-bright-datas-scraping-browser-pass-captchas-and-other-protection-when-monitoring">More instructions and examples here</a> </span>
++                    <span class="pure-form-message-inline"><i>额外浏览器</i>可用于处理少数特别难抓取、带验证码的网站。</span><br>
++                    <span class="pure-form-message-inline">把浏览器连接地址粘贴到下面的框里即可。</span>
+                     </p>
+                     {{ render_fieldlist_with_inline_errors(form.requests.form.extra_browsers) }}
+                 </div>
+diff --git a/changedetectionio/conditions/plugins/levenshtein_plugin.py b/changedetectionio/conditions/plugins/levenshtein_plugin.py
+index fb809d1..f41ce08 100644
+--- a/changedetectionio/conditions/plugins/levenshtein_plugin.py
++++ b/changedetectionio/conditions/plugins/levenshtein_plugin.py
+@@ -1,6 +1,6 @@
+ """
+-Levenshtein distance and similarity plugin for text change detection.
+-Provides metrics for measuring text similarity between snapshots.
++文本变化相似度插件。
++用编辑距离与相似度衡量两次快照之间的文本差异。
+ """
+ from loguru import logger
+ from flask_babel import gettext as _, lazy_gettext as _l
+diff --git a/changedetectionio/conditions/plugins/wordcount_plugin.py b/changedetectionio/conditions/plugins/wordcount_plugin.py
+index 57ff49d..d889802 100644
+--- a/changedetectionio/conditions/plugins/wordcount_plugin.py
++++ b/changedetectionio/conditions/plugins/wordcount_plugin.py
+@@ -1,6 +1,6 @@
+ """
+-Word count plugin for content analysis.
+-Provides word count metrics for snapshot content.
++字数统计插件。
++统计快照内容的字数，用于内容分析。
+ """
+ from loguru import logger
+ from flask_babel import gettext as _, lazy_gettext as _l
+diff --git a/changedetectionio/flask_app.py b/changedetectionio/flask_app.py
+index e688f32..9c97b81 100644
+--- a/changedetectionio/flask_app.py
++++ b/changedetectionio/flask_app.py
+@@ -198,7 +198,7 @@ _translation_overlay = os.getenv(
+ if os.path.isdir(_translation_overlay):
+     _translation_directories.append(_translation_overlay)
+ app.config['BABEL_TRANSLATION_DIRECTORIES'] = ';'.join(_translation_directories)
+-app.config['BABEL_DEFAULT_LOCALE'] = 'en_GB'
++app.config['BABEL_DEFAULT_LOCALE'] = 'zh'
+ 
+ # Session configuration
+ # NOTE: Flask session (for locale, etc.) is separate from Flask-Login's remember-me cookie
+diff --git a/changedetectionio/notification/__init__.py b/changedetectionio/notification/__init__.py
+index 8af7b54..365c56d 100644
+--- a/changedetectionio/notification/__init__.py
++++ b/changedetectionio/notification/__init__.py
+@@ -26,7 +26,7 @@ def group_notification_mode_for_older_data(group):
+ 
+ default_notification_format = 'htmlcolor'
+ default_notification_body = '{{watch_url}} had a change.\n---\n{{diff}}\n---\n'
+-default_notification_title = 'ChangeDetection.io Notification - {{watch_url}}'
++default_notification_title = '网页更新监控提醒 - {{watch_url}}'
+ 
+ # The values (markdown etc) are from apprise NotifyFormat,
+ # But to avoid importing the whole heavy module just use the same strings here.
+diff --git a/changedetectionio/notification/apprise_plugin/assets.py b/changedetectionio/notification/apprise_plugin/assets.py
+index 4e6392e..2b1443d 100644
+--- a/changedetectionio/notification/apprise_plugin/assets.py
++++ b/changedetectionio/notification/apprise_plugin/assets.py
+@@ -4,9 +4,9 @@ from apprise import AppriseAsset
+ # https://github.com/caronc/apprise/wiki/Development_API#the-apprise-asset-object
+ 
+ APPRISE_APP_ID = "changedetection.io"
+-APPRISE_APP_DESC = "ChangeDetection.io best and simplest website monitoring and change detection"
+-APPRISE_APP_URL = "https://changedetection.io"
+-APPRISE_AVATAR_URL = "https://raw.githubusercontent.com/dgtlmoon/changedetection.io/master/changedetectionio/static/images/avatar-256x256.png"
++APPRISE_APP_DESC = "网页更新监控工作台"
++APPRISE_APP_URL = ""
++APPRISE_AVATAR_URL = ""
+ 
+ apprise_asset = AppriseAsset(
+     app_id=APPRISE_APP_ID,
+diff --git a/changedetectionio/processors/restock_diff/plugins/llm_restock.py b/changedetectionio/processors/restock_diff/plugins/llm_restock.py
+index 8132780..bc08f7c 100644
+--- a/changedetectionio/processors/restock_diff/plugins/llm_restock.py
++++ b/changedetectionio/processors/restock_diff/plugins/llm_restock.py
+@@ -1,5 +1,5 @@
+ """
+-LLM fallback plugin for price and restock info extraction.
++价格与补货信息提取插件（兜底）。
+ 
+ When the built-in structured-metadata extraction (JSON-LD, microdata, OpenGraph)
+ fails to produce both a price and availability, this plugin is called as a last
+diff --git a/changedetectionio/store/__init__.py b/changedetectionio/store/__init__.py
+index a0353f7..b148ae2 100644
+--- a/changedetectionio/store/__init__.py
++++ b/changedetectionio/store/__init__.py
+@@ -322,11 +322,6 @@ class ChangeDetectionStore(DatastoreUpdatesMixin, FileSavingDataStore):
+                 tag='Tech news',
+                 extras={'fetch_backend': 'html_requests'}
+             )
+-            self.add_watch(
+-                url='https://changedetection.io/CHANGELOG.txt',
+-                tag='changedetection.io',
+-                extras={'fetch_backend': 'html_requests'}
+-            )
+ 
+         # Create changedetection.json immediately
+         try:
+diff --git a/changedetectionio/templates/base.html b/changedetectionio/templates/base.html
+index 96cadba..d0ea7e4 100644
+--- a/changedetectionio/templates/base.html
++++ b/changedetectionio/templates/base.html
+@@ -10,14 +10,14 @@
+   <head>
+     <meta charset="utf-8" >
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" >
+-    <meta name="description" content="Self hosted website change detection." >
++    <meta name="description" content="网页更新监控工作台：网页变化监控与提醒。" >
+     <meta name="robots" content="noindex">
+     {#- What the page is comes first and the app's name last: a narrow browser tab shows the start of the title,
+         and with several open that is what tells them apart. extra_title arrives as " - Something" -#}
+     {%- set _page_title = (extra_title or '')[3:] if (extra_title or '').startswith(' - ') else (extra_title or '') %}
+-    <title>{{ _page_title ~ ' - ' if _page_title }}{{ (active_skin.brand.name if active_skin and active_skin.brand else '') or 'Change Detection' }}</title>
++    <title>{{ _page_title ~ ' - ' if _page_title }}{{ (active_skin.brand.name if active_skin and active_skin.brand else '') or '网页更新监控工作台' }}</title>
+     {% if app_rss_token %}
+-        <link rel="alternate" type="application/rss+xml" title="Changedetection.io » Feed{% if active_tag_uuid %}- {{active_tag.title}}{% endif %}" href="{{ url_for('rss.feed', tag=active_tag_uuid, token=app_rss_token, _external=True )}}" >
++        <link rel="alternate" type="application/rss+xml" title="网页更新监控工作台 » Feed{% if active_tag_uuid %}- {{active_tag.title}}{% endif %}" href="{{ url_for('rss.feed', tag=active_tag_uuid, token=app_rss_token, _external=True )}}" >
+ 
+         {% if rss_uuid_feed %}
+         <link rel="alternate" type="application/rss+xml" title="Feed » {{ rss_uuid_feed['label'] }}" href="{{ rss_uuid_feed['url'] }}" >
+@@ -113,7 +113,7 @@
+             imgSelectWithin:  {{ _('Please select text within the diff content.')|tojson }},
+             imgGenerateFailed:{{ _('Failed to generate image: %(error)s')|tojson }},
+             shareTitle:       {{ _('Change Detection Diff')|tojson }},
+-            shareText:        {{ _('Check out this change detected via changedetection.io')|tojson }},
++            shareText:        {{ _('分享一个检测到的网页变化')|tojson }},
+             condFillFields:   {{ _('Please fill in all fields (Field, Operator, and Value) before verifying.')|tojson }},
+             condVerifyError:  {{ _('Error verifying condition.')|tojson }},
+             destEmailPrompt:  {{ _('Destination email')|tojson }},
+@@ -177,20 +177,6 @@
+           <!-- Collapsible menu items (hidden on mobile, shown in drawer) -->
+           {% include "menu.html" %}
+ 
+-          <li class="" id="heart-us">
+-              <button type="button" class="bare-btn" aria-label="{{ _('Support changedetection.io') }}" aria-controls="overlay" aria-expanded="false">
+-                <svg
+-                   fill="green"
+-                   class="bi bi-heart"
+-                   preserveAspectRatio="xMidYMid meet"
+-                   viewBox="0 0 16.9 16.1"
+-                   id="svg-heart"
+-                   xmlns="http://www.w3.org/2000/svg"
+-                   >
+-                  <path id="heartpath" d="M 5.338316,0.50302766 C 0.71136983,0.50647126 -3.9576371,7.2707777 8.5004254,15.503028 23.833425,5.3700277 13.220206,-2.5384409 8.6762066,1.6475589 c -0.060791,0.054322 -0.11943,0.1110064 -0.1757812,0.1699219 -0.057,-0.059 -0.1157813,-0.116875 -0.1757812,-0.171875 C 7.4724566,0.86129334 6.4060729,0.50223298 5.338316,0.50302766 Z" style="fill:transparent;fill-opacity:1;stroke:#ff0000;stroke-opacity:1" />
+-                </svg>
+-              </button>
+-          </li>
+           <!-- Hamburger menu button (mobile only) -->
+           <li class="">
+             <button class="hamburger-menu" id="hamburger-toggle" aria-label="Toggle menu">
+@@ -215,66 +201,12 @@
+         {% endif %}
+         <ul class="mobile-menu-items">
+           {% with id_suffix = '-mobile' %}{% include "menu.html" %}{% endwith %}
+-            <li class=" menu-collapsible">
+-                {%- if right_sticky -%}<div>{{ right_sticky }}</div>{%- endif -%}
+-                <a id="hosting-offer" href="https://changedetection.io/?ref={{ guid }}">Let us host your instance!</a>
+-            </li>
+         </ul>
+       </div>
+       </div>
+ 
+     </div>
+     <section class="content" role="main">
+-        <div id="overlay" inert>
+-            <div class="content">
+-                <h4>Try our Chrome extension</h4>
+-                <p>
+-                    <a class="chrome-extension-link"
+-                       title="Chrome Extension - Web Page Change Detection with changedetection.io!"
+-                       href="https://chromewebstore.google.com/detail/changedetectionio-website/kefcfmgmlhmankjmnbijimhofdjekbop">
+-                        <img alt="Chrome store icon" src="{{url_for('static_content', group='images', filename='google-chrome-icon.png')}}">
+-                        Chrome Webstore
+-                    </a>
+-                </p>
+-                Easily add the current web-page from your browser directly into your changedetection.io tool, more great features coming soon!
+-                <h4>Changedetection.io needs your support!</h4>
+-                <p>
+-                    You can help us by supporting changedetection.io on these platforms;
+-                </p>
+-                <p>
+-                <ul>
+-                    <li>
+-                        <a href="https://alternativeto.net/software/changedetection-io/about/" title="Web page change detection at alternativeto.net">Rate us at
+-                        AlternativeTo.net</a>
+-                    </li>
+-                <li>
+-                    <a href="https://github.com/dgtlmoon/changedetection.io" title="Web page change detection on GitHub">Star us on GitHub</a>
+-                </li>
+-                <li>
+-                    <a rel="nofollow" href="https://twitter.com/change_det_io" title="Web page change detection on Twitter">Follow us at Twitter/X</a>
+-                </li>
+-                <li>
+-                    <a rel="nofollow" href="https://www.g2.com/products/changedetection-io/reviews" title="Web page change detection reviews at G2">G2 Software reviews</a>
+-                </li>
+-                <li>
+-                    <a rel="nofollow" href="https://www.linkedin.com/company/changedetection-io" title="Visit web page change detection at LinkedIn">Check us out on LinkedIn</a>
+-                </li>
+-                <li>
+-                    And tell your friends and colleagues :)
+-                </li>
+-                </ul>
+-                <p>
+-                    The more popular changedetection.io is, the more time we can dedicate to adding amazing features!
+-                </p>
+-                <p>
+-                    Many thanks :)<br>
+-                </p>
+-                <p>
+-                    <i>changedetection.io team</i>
+-                </p>
+-            </div>
+-        </div>
+-
+         <div class="content-wrapper">
+           <div class="content-main">
+ 
+diff --git a/changedetectionio/templates/edit/include_subtract.html b/changedetectionio/templates/edit/include_subtract.html
+index 528fa5b..7347ac3 100644
+--- a/changedetectionio/templates/edit/include_subtract.html
++++ b/changedetectionio/templates/edit/include_subtract.html
+@@ -14,11 +14,11 @@ xpath://body/div/span[contains(@class, 'example-class')]",
+                         <span data-target="#advanced-help-selectors" class="toggle-show pure-button button-tag button-xsmall">{{ _('Show advanced help and tips') }}</span><br>
+                     <ul id="advanced-help-selectors" style="display: none;">
+                         <li>CSS - {{ _('Limit text to this CSS rule, only text matching this CSS rule is included.') }}</li>
+-                        <li>JSON - Limit text to this JSON rule, using either <a href="https://pypi.org/project/jsonpath-ng/" target="new">JSONPath</a> or <a href="https://stedolan.github.io/jq/" target="new">jq</a> (if installed).
++                        <li>JSON - 用 JSON 规则限定文本，可用 <a href="https://pypi.org/project/jsonpath-ng/" target="new">JSONPath</a> 或 <a href="https://stedolan.github.io/jq/" target="new">jq</a>（如已安装）。
+                             <ul>
+                                 <li>JSONPath: {{ _('Prefix with <code>json:</code>, use <code>json:$</code> to force re-formatting if required,') | safe }} <a href="https://jsonpath.com/" target="new">{{ _('test your JSONPath here') }}</a>.</li>
+                                 {% if jq_support %}
+-                                <li>jq: Prefix with <code>jq:</code> and <a href="https://jqplay.org/" target="new">test your jq here</a>. Using <a href="https://stedolan.github.io/jq/" target="new">jq</a> allows for complex filtering and processing of JSON data with built-in functions, regex, filtering, and more. See examples and documentation <a href="https://stedolan.github.io/jq/manual/" target="new">here</a>. {{ _('Prefix <code>jqraw:</code> outputs the results as text instead of a JSON list.') | safe }}</li>
++                                <li>jq：以 <code>jq:</code> 开头，可在 <a href="https://jqplay.org/" target="new">这里测试你的 jq</a>。<a href="https://stedolan.github.io/jq/" target="new">jq</a> 能用内置函数、正则、过滤等方式对 JSON 数据做复杂筛选和处理，示例与文档见 <a href="https://stedolan.github.io/jq/manual/" target="new">这里</a>。 {{ _('Prefix <code>jqraw:</code> outputs the results as text instead of a JSON list.') | safe }}</li>
+                                 {% else %}
+                                 <li>{{ _('jq support not installed') }}</li>
+                                 {% endif %}
+@@ -33,8 +33,7 @@ xpath://body/div/span[contains(@class, 'example-class')]",
+                             </ul>
+                             </li>
+                     <li>
+-                        Please be sure that you thoroughly understand how to write CSS, JSONPath, XPath{% if jq_support %}, or jq selector{%endif%} rules before filing an issue on GitHub! <a
+-                                href="https://github.com/dgtlmoon/changedetection.io/wiki/CSS-Selector-help">{{ _('here for more CSS selector help') }}</a>.<br>
++                        请先确保你已经了解 CSS、JSONPath、XPath{% if jq_support %} 或 jq 选择器{%endif%}规则的写法，再来使用这里的筛选功能。
+                     </li>
+                     </ul>
+ 
+diff --git a/changedetectionio/templates/menu.html b/changedetectionio/templates/menu.html
+index ce5ab4e..7cdcba0 100644
+--- a/changedetectionio/templates/menu.html
++++ b/changedetectionio/templates/menu.html
+@@ -41,7 +41,7 @@
+ 
+ {% else %}
+     <li class="pure-menu-item menu-collapsible">
+-        <a class="pure-menu-link" href="https://changedetection.io">{{ _('Website Change Detection and Notification.') }}</a>
++        <a class="pure-menu-link" href="{{ url_for('login') }}">{{ _('Website Change Detection and Notification.') }}</a>
+     </li>
+     <li class="pure-menu-item " id="menu-ui-language{{ id_suffix|default('') }}">
+         <a class="language-selector"><span class="{{ get_flag_for_locale(get_locale()) }}" id="language-selector-flag{{ id_suffix|default('') }}"></span></a>
+@@ -64,10 +64,5 @@
+             <span class="icon-light"><i data-feather="sun"></i></span>
+             <span class="icon-dark"><i data-feather="moon"></i></span>
+         </button>
+-        <a class="github-link" href="https://github.com/dgtlmoon/changedetection.io"
+-           target="_blank"
+-          rel="noopener" title="GitHub">
+-            <i data-feather="github"></i>
+-        </a>
+     </li>
+ 
+diff --git a/changedetectionio/templates/sidebar-nav.html b/changedetectionio/templates/sidebar-nav.html
+index a285532..4638d18 100644
+--- a/changedetectionio/templates/sidebar-nav.html
++++ b/changedetectionio/templates/sidebar-nav.html
+@@ -28,14 +28,14 @@
+               {%- endif %}
+           </a>
+         {%- elif has_password and not current_user.is_authenticated -%}
+-          <a id="cdio-logo{{ id_suffix|default('') }}" href="https://changedetection.io" rel="noopener" title="ChangeDetection.io intelligent web page change detection.">
+-              <span id="logo-expanded{{ id_suffix|default('') }}"><strong>Change</strong>Detection.io</span>
+-              <span id="logo-short{{ id_suffix|default('') }}"><strong>CD</strong>IO</span>
++          <a id="cdio-logo{{ id_suffix|default('') }}" href="{{url_for('watchlist.index')}}" title="网页更新监控工作台">
++              <span id="logo-expanded{{ id_suffix|default('') }}">网页更新监控工作台</span>
++              <span id="logo-short{{ id_suffix|default('') }}">监控</span>
+           </a>
+         {%- else -%}
+-          <a id="cdio-logo{{ id_suffix|default('') }}" href="{{url_for('watchlist.index')}}" title="ChangeDetection.io intelligent web page change detection.">
+-              <span id="logo-expanded{{ id_suffix|default('') }}"><strong>Change</strong>Detection.io</span>
+-              <span id="logo-short{{ id_suffix|default('') }}"><strong>CD</strong>IO</span>
++          <a id="cdio-logo{{ id_suffix|default('') }}" href="{{url_for('watchlist.index')}}" title="网页更新监控工作台">
++              <span id="logo-expanded{{ id_suffix|default('') }}">网页更新监控工作台</span>
++              <span id="logo-short{{ id_suffix|default('') }}">监控</span>
+           </a>
+         {%- endif -%}
+     </li>
+@@ -189,7 +189,7 @@
+       {% if new_version_available and not(has_password and not current_user.is_authenticated) %}
+       <li class="action-sidebar-li">
+         <span id="new-version-text" class="action-sidebar-item">
+-          <a href="https://changedetection.io">{{ _('A new version is available') }}</a>
++          <a href="{{url_for('watchlist.index')}}">{{ _('A new version is available') }}</a>
+         </span>
+       </li>
+       {% endif %}
+diff --git a/changedetectionio/translations_overlay/zh/LC_MESSAGES/messages.po b/changedetectionio/translations_overlay/zh/LC_MESSAGES/messages.po
+new file mode 100644
+index 0000000..fe447dd
+--- /dev/null
++++ b/changedetectionio/translations_overlay/zh/LC_MESSAGES/messages.po
+@@ -0,0 +1,85 @@
++# Chinese translations for workbench-overlay.
++# Copyright (C) 2026 ORGANIZATION
++# This file is distributed under the same license as the workbench-overlay project.
++# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
++#
++#, fuzzy
++msgid ""
++msgstr ""
++"Project-Id-Version: workbench-overlay 1.0\n"
++"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
++"POT-Creation-Date: 2026-12-26 13:06+0000\n"
++"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
++"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
++"Language: zh\n"
++"Language-Team: zh <LL@li.org>\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++"MIME-Version: 1.0\n"
++"Content-Type: text/plain; charset=utf-8\n"
++"Content-Transfer-Encoding: 8bit\n"
++"Generated-By: Babel 2.19.0\n"
++
++msgid "Restoring changedetection.io backups is in the"
++msgstr "本软件备份的恢复功能位于"
++
++#, python-format
++msgid "%(name)s wants to use your changedetection.io"
++msgstr "%(name)s 想使用你的本软件"
++
++msgid "Give it a name, for example changedetection.io, and paste this as the remote MCP server URL:"
++msgstr "填写一个名称，并把这个地址粘贴为远程 MCP 服务器 URL："
++
++msgid "Password protection for your changedetection.io application."
++msgstr "为本软件启用密码保护。"
++
++msgid "QR code linking to this changedetection.io instance"
++msgstr "指向本软件的二维码"
++
++msgid "Drive your changedetection.io via API, More about"
++msgstr "通过 API 控制本软件，更多信息"
++
++msgid "Easily add any web-page to your changedetection.io installation from within Chrome."
++msgstr "可在 Chrome 中轻松将任意网页添加到本软件。"
++
++msgid "Changedetection.io can monitor more than just web-pages! See our plugins!"
++msgstr "本软件能监控的不只是网页！来看看插件功能！"
++
++msgid "The URL of the changedetection.io instance you are running."
++msgstr "你正在运行的本软件的 URL。"
++
++msgid "The URL of the preview page generated by changedetection.io."
++msgstr "本软件生成的预览页面 URL。"
++
++msgid "Check out this change detected via changedetection.io"
++msgstr "来看看本软件检测到的这个变更"
++
++msgid "Support changedetection.io"
++msgstr "支持本软件"
++
++msgid "Until then, checks that use it are refused."
++msgstr "在此之前，使用它的检查会被拒绝。"
++
++#, python-format
++msgid "changedetection.io can do more than monitor pages for changes - check the <a href=\"%(list_url)s\">plugin list</a> or <a href=\"%(build_url)s\">build your own</a>!"
++msgstr "本软件不止能监控网页变化——看看<a href=\"%(list_url)s\">插件列表</a>，或者<a href=\"%(build_url)s\">自己开发插件</a>！"
++
++#, python-format
++msgid "Show links as <code>[link text](https://somesite.com)</code>, so a link that points somewhere else is also a change. \"Main settings\" uses the choice in <a href=\"%(url)s\">Settings</a>."
++msgstr "把链接显示为 <code>[链接文字](https://somesite.com)</code>，这样链接指向变化也算一次变更。「主设置」使用<a href=\"%(url)s\">设置</a>中的选项。"
++
++#, python-format
++msgid "<a href=\"%(url)s\">The URL %(watch_url)s is invalid and cannot be used, click to edit</a>"
++msgstr "<a href=\"%(url)s\">URL %(watch_url)s 无效、无法使用，点击编辑</a>"
++
++#, python-format
++msgid "For example, <strong>0.1%</strong> means if 0.1% or more of the pixels change, it counts as a change."
++msgstr "例如，<strong>0.1%</strong> 表示有 0.1% 或更多像素发生变化时，就算一次变更。"
++
++#, python-format
++msgid "Price must change more than this % since the previous check to trigger a change."
++msgstr "价格相比上次检查的变化必须超过这个百分比，才触发变更提醒。"
++
++#, python-format
++msgid "Use <code>%(max_len_arg)s</code> to truncate with an ellipsis, or slice any token directly with <code>%(slice_example)s</code>."
++msgstr "用 <code>%(max_len_arg)s</code> 以省略号截断，或用 <code>%(slice_example)s</code> 直接对任意标记做切片。"
++

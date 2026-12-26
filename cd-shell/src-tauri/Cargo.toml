@@ -1,0 +1,18 @@
+[package]
+name = "wangye-jiankong"
+version = "0.71.5"
+description = "网页更新监控工作台 shell"
+edition = "2021"
+
+[lib]
+name = "wangye_jiankong_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+strip = true
