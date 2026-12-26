@@ -1,1 +1,41 @@
-{"$schema":"https://schema.tauri.app/config/2","app":{"security":{"csp":null},"windows":[{"height":840,"label":"main","minHeight":600,"minWidth":900,"title":"网页更新监控工作台","url":"index.html","width":1280}]},"build":{"frontendDist":"../ui"},"bundle":{"active":true,"icon":["icons/icon.png","icons/icon.ico"],"longDescription":"网页更新监控工作台：盯住商品页、公告页的价格与内容变化，有变化自动提醒，数据只保存在本机。","resources":{"resources/monitor-app":"monitor-app"},"shortDescription":"网页更新监控工作台（单机版）","targets":["nsis"]},"identifier":"com.jiankong.workbench","productName":"网页更新监控工作台","version":"0.71.5"}
+{
+ "$schema": "https://schema.tauri.app/config/2",
+ "app": {
+  "security": {
+   "csp": null
+  },
+  "windows": [
+   {
+    "height": 840,
+    "label": "main",
+    "minHeight": 600,
+    "minWidth": 900,
+    "title": "网页更新监控工作台",
+    "url": "index.html",
+    "width": 1280,
+    "additionalBrowserArgs": "--lang=zh-CN"
+   }
+  ]
+ },
+ "build": {
+  "frontendDist": "../ui"
+ },
+ "bundle": {
+  "active": true,
+  "icon": [
+   "icons/icon.png",
+   "icons/icon.ico"
+  ],
+  "longDescription": "网页更新监控工作台：盯住商品页、公告页的价格与内容变化，有变化自动提醒，数据只保存在本机。",
+  "resources": {
+   "resources/monitor-app": "monitor-app"
+  },
+  "shortDescription": "网页更新监控工作台（单机版）",
+  "targets": [
+   "nsis"
+  ]
+ },
+ "identifier": "com.jiankong.workbench",
+ "productName": "网页更新监控工作台",
+ "version": "0.71.5"
+}

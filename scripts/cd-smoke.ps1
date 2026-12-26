@@ -151,7 +151,7 @@ try {
             if (-not $conns) { Log '等待服务监听端口…'; continue }
             $script:Port = ($conns | Select-Object -First 1).LocalPort
             try {
-                $page = Invoke-WebRequest -Uri "http://127.0.0.1:$($script:Port)/" -TimeoutSec 8 -ErrorAction Stop
+                $page = Invoke-WebRequest -Uri "http://127.0.0.1:$($script:Port)/" -Headers @{ 'Accept-Language' = 'zh-CN' } -TimeoutSec 8 -ErrorAction Stop
                 if ($page.StatusCode -eq 200) {
                     $page.Content | Out-File -FilePath $PagePath -Encoding UTF8
                     $okAll = $true
