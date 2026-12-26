@@ -156,6 +156,7 @@ try {
         $cmdLine = 'call "{0}" > "{1}" 2>&1' -f $bat, $batLog
         Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', $cmdLine -WorkingDirectory $script:AppDir -WindowStyle Minimized
         Log 'bat 已启动，开始轮询 GUI 窗口（进程名 python 且 MainWindowHandle 非 0）'
+        $script:DeadTicks = 0
         $deadline = (Get-Date).AddSeconds(900)
         $tick = 0
         while ((Get-Date) -lt $deadline -and $script:Hwnd -eq [IntPtr]::Zero) {
@@ -173,6 +174,18 @@ try {
                 $tail = ''
                 if (Test-Path $batLog) { $tail = (Get-Content $batLog -Tail 3 -ErrorAction SilentlyContinue) -join ' | ' }
                 Log "等待中 $([int]($tick*10))s：.venv 已建=$venvReady；bat 日志尾: $tail"
+            }
+            # 失败快退：bat 已停在 pause（脚本已死）且 .venv 没建起来，连续 3 个轮询周期就提前结束
+            if (Test-Path $batLog) {
+                $lastLine = (Get-Content $batLog -Tail 1 -ErrorAction SilentlyContinue)
+                $venvPyExists = Test-Path (Join-Path $script:AppDir '.venv\Scripts\python.exe')
+                if ($lastLine -match 'Press any key' -and -not $venvPyExists) {
+                    $script:DeadTicks++
+                    if ($script:DeadTicks -ge 3) {
+                        Log 'bat 已停在 pause 且未建 .venv，判定启动脚本失败，提前结束等待'
+                        break
+                    }
+                } else { $script:DeadTicks = 0 }
             }
         }
         if ($script:Hwnd -eq [IntPtr]::Zero -and (Test-Path $batLog)) {
