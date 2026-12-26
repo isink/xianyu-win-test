@@ -1,0 +1,54 @@
+# Yagua 电商图片工作台（中文版）钉版修复验证
+# 修复点：启动 bat 不再用 `py -3`（会抓到 3.15，而 Pillow 12.1.1 无 3.15 轮子），
+# 改为优先 py -3.13 → py -3.12。本工作流在 windows-latest 上跑两个场景：
+#   regular  不引导默认版本，bat 自选版 → GUI + 冒烟 + .venv 版本断言
+#   hostile  强制 PY_PYTHON3=3.15 让 py -3 解析到 3.15，证明 bat 仍选 3.13 建 venv
+# 触发：手动（workflow_dispatch）。产物：yagua-pin-<场景> 日志包。
+name: Yagua Launch Pin (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regular:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Regular path verification (bat picks supported Python itself)
+        shell: pwsh
+        run: ./scripts/yagua-launch-pin.ps1 -Scenario regular -ArtifactDir artifacts/yagua-pin-regular
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yagua-pin-regular-${{ github.run_number }}
+          path: artifacts/yagua-pin-regular/
+          if-no-files-found: warn
+          retention-days: 30
+
+  hostile:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Hostile default verification (py -3 forced to 3.15, bat must still pin 3.13)
+        shell: pwsh
+        run: ./scripts/yagua-launch-pin.ps1 -Scenario hostile -ArtifactDir artifacts/yagua-pin-hostile
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yagua-pin-hostile-${{ github.run_number }}
+          path: artifacts/yagua-pin-hostile/
+          if-no-files-found: warn
+          retention-days: 30
