@@ -100,25 +100,25 @@ try {
         $p = Start-Process -FilePath $script:Installer -ArgumentList '/S' -PassThru -Wait
         Log "安装器退出码: $($p.ExitCode)"
         $candidates = @(
-            (Join-Path $env:LOCALAPPDATA 'ExpenseOwl\ExpenseOwl.exe'),
-            (Join-Path $env:ProgramFiles 'ExpenseOwl\ExpenseOwl.exe')
+            (Join-Path $env:LOCALAPPDATA 'ExpenseOwl\expenseowl-tauri.exe'),
+            (Join-Path $env:ProgramFiles 'ExpenseOwl\expenseowl-tauri.exe')
         )
         $deadline = (Get-Date).AddSeconds(120)
         while ((Get-Date) -lt $deadline -and -not $script:MainExe) {
             foreach ($c in $candidates) { if (Test-Path $c) { $script:MainExe = $c; break } }
             if (-not $script:MainExe) {
-                $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'ExpenseOwl.exe' -File -ErrorAction SilentlyContinue |
+                $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'expenseowl-tauri.exe' -File -ErrorAction SilentlyContinue |
                         Where-Object { $_.FullName -ne $script:Installer }
                 $first = $hits | Select-Object -First 1
                 if ($first) { $script:MainExe = $first.FullName }
             }
             if (-not $script:MainExe) { Start-Sleep -Seconds 4 }
         }
-        Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 ExpenseOwl.exe'
+        Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 expenseowl-tauri.exe'
         Log "主程序: $($script:MainExe)"
         $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl-svc.exe'
         Log "sidecar 同目录文件存在: $(Test-Path $script:SidecarPath)（$($script:SidecarPath)）"
-        Assert (Test-Path $script:SidecarPath) '安装目录里没有 sidecar expenseowl.exe'
+        Assert (Test-Path $script:SidecarPath) '安装目录里没有 sidecar expenseowl-svc.exe'
         $wv = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
         Log "WebView2 Runtime 版本（HKLM）: $wv"
     }
