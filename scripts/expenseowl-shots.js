@@ -30,9 +30,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const browser = await puppeteer.launch({
     executablePath: exe,
     headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--window-size=1360,860'],
+    args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--window-size=1360,860', '--lang=zh-CN'],
   });
   const page = await browser.newPage();
+  // 中文区域双保险：Intl 日期/货币格式跟随浏览器区域，覆盖 CDP locale 到 zh-CN
+  try {
+    const cdp = await page.createCDPSession();
+    await cdp.send('Emulation.setLocaleOverride', { locale: 'zh-CN' });
+  } catch (e) {
+    console.warn('setLocaleOverride 失败（继续，--lang 兜底）:', e.message);
+  }
   await page.setViewport({ width: 1360, height: 860, deviceScaleFactor: 2 });
   page.setDefaultTimeout(45000);
 
