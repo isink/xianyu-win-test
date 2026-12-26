@@ -55,7 +55,17 @@ jobs:
             Get-ChildItem (Join-Path $work 'src\changedetectionio\translations_overlay') -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "overlay tree: $($_.FullName)" }
             throw '覆盖层 messages.po 未就位'
           }
-          Write-Host '补丁应用完成，覆盖层 .po 已就位'
+          # 补丁生效校验：模板与默认语言必须已改，否则当场失败并打印诊断
+          $baseHtml = Get-Content (Join-Path $work 'src\changedetectionio\templates\base.html') -Raw -Encoding UTF8
+          $flaskApp = Get-Content (Join-Path $work 'src\changedetectionio\flask_app.py') -Raw -Encoding UTF8
+          if ($baseHtml -notmatch '网页更新监控工作台' -or $flaskApp -notmatch "BABEL_DEFAULT_LOCALE'\] = 'zh'") {
+            Write-Host '补丁未生效！诊断输出：'
+            git apply --stat "${{ github.workspace }}\cd-build\cd-src.patch" | Out-Host
+            Push-Location (Join-Path $work 'src')
+            try { git apply --check -v "${{ github.workspace }}\cd-build\cd-src.patch" 2>&1 | Out-Host } finally { Pop-Location }
+            throw '本地化补丁未生效（见上方诊断）'
+          }
+          Write-Host '补丁应用完成，覆盖层 .po 已就位，模板/默认语言校验通过'
 
       - name: Compile overlay catalog (.po -> .mo)
         shell: pwsh
