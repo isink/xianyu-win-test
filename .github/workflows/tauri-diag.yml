@@ -1,0 +1,78 @@
+# ExpenseOwl Tauri 壳第 6 轮诊断（在 tauri-build.yml 基础上加诊断步骤）
+# 与 tauri-build.yml 的构建段完全一致；冒烟段换成 scripts/tauri-diag.ps1：
+# 静默安装后先全量落盘证据（安装目录清单 / 注册表 InstallLocation /
+# Defender 事件与检出），再定位主程序并尝试跑完 安装→启动→关窗停服 全链。
+# 触发：手动。产物：Actions → Artifacts「tauri-diag-<run>」。
+name: Tauri Diag (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tauri-diag:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tauri-pilot/src-tauri
+
+      - name: Place sidecar (Windows)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path tauri-pilot/src-tauri/binaries | Out-Null
+          Copy-Item files/expenseowl-win64.exe tauri-pilot/src-tauri/binaries/expenseowl-svc-x86_64-pc-windows-msvc.exe -Force
+          $h = (Get-FileHash tauri-pilot/src-tauri/binaries/expenseowl-svc-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "sidecar sha256 = $h"
+          if ($h -ne '3e4e6bdd1a2a75a4add798a90322f5caec099253549bad4db419d20b085b5670') { throw 'sidecar 不是已验正确版' }
+
+      - name: Install Tauri CLI deps
+        shell: pwsh
+        working-directory: tauri-pilot
+        run: npm install --no-audit --no-fund
+
+      - name: Tauri build (NSIS)
+        shell: pwsh
+        working-directory: tauri-pilot
+        run: npx tauri build
+
+      - name: Ensure WebView2 Runtime
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $pv = (Get-ItemProperty $k -ErrorAction SilentlyContinue).pv
+          Write-Host "WebView2 pv before: $pv"
+          if (-not $pv) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:TEMP\MicrosoftEdgeWebview2Setup.exe"
+            Start-Process "$env:TEMP\MicrosoftEdgeWebview2Setup.exe" -ArgumentList '/silent','/install' -Wait
+            $pv = (Get-ItemProperty $k -ErrorAction SilentlyContinue).pv
+            Write-Host "WebView2 pv after install: $pv"
+          }
+
+      - name: Diag test (install + locate + Defender evidence + full chain)
+        shell: pwsh
+        run: ./scripts/tauri-diag.ps1
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-diag-${{ github.run_number }}
+          path: artifacts/tauri-diag/
+          if-no-files-found: warn
+          retention-days: 30
