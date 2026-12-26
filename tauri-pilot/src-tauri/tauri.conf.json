@@ -1,1 +1,21 @@
-{"$schema":"https://schema.tauri.app/config/2","app":{"security":{"csp":null},"windows":[{"height":840,"label":"main","minHeight":600,"minWidth":900,"title":"ExpenseOwl · 报销台账","url":"index.html","width":1280}]},"build":{"frontendDist":"../ui"},"bundle":{"active":true,"externalBin":["binaries/expenseowl-svc"],"icon":["icons/icon.png","icons/icon.ico"],"longDescription":"ExpenseOwl 单机报销台账，Tauri 外壳 + sidecar 本地服务试点包。","shortDescription":"ExpenseOwl 报销台账（Tauri 壳试点）","targets":["nsis"]},"identifier":"com.expenseowl.pilot","productName":"ExpenseOwl","version":"5.2.1"}
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "报销台账工作台",
+  "version": "5.2.1",
+  "identifier": "com.baoxiao.workbench",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "windows": [
+      { "label": "main", "title": "报销台账工作台", "url": "index.html", "width": 1280, "height": 840, "minWidth": 900, "minHeight": 600 }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "externalBin": ["binaries/ledger-svc"],
+    "shortDescription": "报销台账工作台（单机版）",
+    "longDescription": "报销台账工作台：单机报销记账台账，安装后双击图标在窗口内记账，数据只保存在本机。"
+  }
+}

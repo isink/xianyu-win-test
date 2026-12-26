@@ -719,7 +719,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "expenseowl-tauri"
+name = "baoxiao-taizhang"
 version = "5.2.1"
 dependencies = [
  "tauri",

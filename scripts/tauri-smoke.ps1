@@ -1,9 +1,9 @@
-﻿# ExpenseOwl Tauri 壳 Windows 真机冒烟（GitHub Actions windows-latest）
+﻿# 报销台账工作台 Tauri 壳 Windows 真机冒烟（GitHub Actions windows-latest）
 #
 # 前置：同一 job 已完成 `npx tauri build`，NSIS 安装包位于
 # tauri-pilot/src-tauri/target/release/bundle/nsis/*-setup.exe。
 # 流程：静默安装 → 启动壳 → 断言 sidecar 进程在跑 → 断言数据目录落在
-# %APPDATA%\com.expenseowl.pilot（config/data）→ 从 sidecar 监听端口取
+# %APPDATA%\com.baoxiao.workbench（config/data）→ 从 sidecar 监听端口取
 # /api/health 与首页 HTML → 等主窗口 → UIA + PrintWindow 截图（应为登录/首启页）。
 #
 # 限制同 actual-install：1024x768、软件渲染；这只是第一道筛，最终视觉验收留真桌面。
@@ -100,25 +100,25 @@ try {
         $p = Start-Process -FilePath $script:Installer -ArgumentList '/S' -PassThru -Wait
         Log "安装器退出码: $($p.ExitCode)"
         $candidates = @(
-            (Join-Path $env:LOCALAPPDATA 'ExpenseOwl\expenseowl-tauri.exe'),
-            (Join-Path $env:ProgramFiles 'ExpenseOwl\expenseowl-tauri.exe')
+            (Join-Path $env:LOCALAPPDATA '报销台账工作台\baoxiao-taizhang.exe'),
+            (Join-Path $env:ProgramFiles '报销台账工作台\baoxiao-taizhang.exe')
         )
         $deadline = (Get-Date).AddSeconds(120)
         while ((Get-Date) -lt $deadline -and -not $script:MainExe) {
             foreach ($c in $candidates) { if (Test-Path $c) { $script:MainExe = $c; break } }
             if (-not $script:MainExe) {
-                $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'expenseowl-tauri.exe' -File -ErrorAction SilentlyContinue |
+                $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'baoxiao-taizhang.exe' -File -ErrorAction SilentlyContinue |
                         Where-Object { $_.FullName -ne $script:Installer }
                 $first = $hits | Select-Object -First 1
                 if ($first) { $script:MainExe = $first.FullName }
             }
             if (-not $script:MainExe) { Start-Sleep -Seconds 4 }
         }
-        Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 expenseowl-tauri.exe'
+        Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 baoxiao-taizhang.exe'
         Log "主程序: $($script:MainExe)"
-        $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl-svc.exe'
+        $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'ledger-svc.exe'
         Log "sidecar 同目录文件存在: $(Test-Path $script:SidecarPath)（$($script:SidecarPath)）"
-        Assert (Test-Path $script:SidecarPath) '安装目录里没有 sidecar expenseowl-svc.exe'
+        Assert (Test-Path $script:SidecarPath) '安装目录里没有 sidecar ledger-svc.exe'
         $wv = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
         Log "WebView2 Runtime 版本（HKLM）: $wv"
     }
@@ -145,8 +145,8 @@ try {
                 }
                 if (-not $procs) { Log '诊断进程: 安装目录下无任何进程在跑' }
                 $wvCount = @(Get-Process -Name 'msedgewebview2' -ErrorAction SilentlyContinue).Count
-                Log "诊断: msedgewebview2 进程数=$wvCount；app_data_dir 存在=$(Test-Path (Join-Path $env:APPDATA 'com.expenseowl.pilot'))"
-                $plog = Join-Path (Split-Path $script:MainExe) 'expenseowl-pilot.log'
+                Log "诊断: msedgewebview2 进程数=$wvCount；app_data_dir 存在=$(Test-Path (Join-Path $env:APPDATA 'com.baoxiao.workbench'))"
+                $plog = Join-Path (Split-Path $script:MainExe) 'baoxiao-workbench.log'
                 if (Test-Path $plog) {
                     Log '诊断: 壳内 pilot.log 最新 5 行:'
                     Get-Content $plog -Tail 5 | ForEach-Object { Log "  $_" }
@@ -163,7 +163,7 @@ try {
     $script:Port = 0
     Step '断言 sidecar 在跑 + 数据目录 + 健康检查（超时 60s）' {
         $deadline = (Get-Date).AddSeconds(60)
-        $dataRoot = Join-Path $env:APPDATA 'com.expenseowl.pilot'
+        $dataRoot = Join-Path $env:APPDATA 'com.baoxiao.workbench'
         $okAll = $false
         while ((Get-Date) -lt $deadline -and -not $okAll) {
             Start-Sleep -Seconds 2
@@ -190,7 +190,9 @@ try {
     Step '取首页 HTML 存证（应为登录/首启页）' {
         $page = Invoke-WebRequest -Uri "http://127.0.0.1:$($script:Port)/" -TimeoutSec 10 -ErrorAction Stop
         $page.Content | Out-File -FilePath $PagePath -Encoding UTF8
-        Log "首页长度: $($page.Content.Length)；含 ExpenseOwl 字样: $($page.Content -match 'ExpenseOwl|expenseowl')"
+        Log "首页长度: $($page.Content.Length)；含 ExpenseOwl 字样: $($page.Content -match 'ExpenseOwl|expenseowl')；含报销台账工作台: $($page.Content -match '报销台账工作台')"
+        Assert (-not ($page.Content -match 'ExpenseOwl|expenseowl')) '首页仍含 ExpenseOwl 字样（改名未生效）'
+        Assert ($page.Content -match '报销台账工作台') '首页未见新品牌名报销台账工作台' 
         Assert ($page.Content.Length -gt 200) '首页内容过短，疑似没渲染'
     }
 
@@ -233,13 +235,13 @@ public static class WinClose {
     Log ("=== Tauri 壳冒烟失败 ❌ 卡在第 {0} 步附近: {1}" -f $script:StepNo, $_.Exception.Message)
     $exitCode = 1
 } finally {
-    $pilotLog = Join-Path $env:TEMP 'expenseowl-pilot.log'
+    $pilotLog = Join-Path $env:TEMP 'baoxiao-workbench.log'
     if ($script:MainExe) {
-        $byExe = Join-Path (Split-Path $script:MainExe) 'expenseowl-pilot.log'
+        $byExe = Join-Path (Split-Path $script:MainExe) 'baoxiao-workbench.log'
         if (Test-Path $byExe) { $pilotLog = $byExe }
     }
     if (-not (Test-Path $pilotLog)) {
-        $alt = Join-Path $env:LOCALAPPDATA 'Temp\expenseowl-pilot.log'
+        $alt = Join-Path $env:LOCALAPPDATA 'Temp\baoxiao-workbench.log'
         if (Test-Path $alt) { $pilotLog = $alt }
     }
     if (Test-Path $pilotLog) {

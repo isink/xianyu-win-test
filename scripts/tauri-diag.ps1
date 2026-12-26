@@ -1,11 +1,11 @@
-﻿# ExpenseOwl Tauri 壳第 6 轮诊断（GitHub Actions windows-latest）
+﻿# 报销台账工作台 Tauri 壳诊断（GitHub Actions windows-latest）
 #
 # 目的：定性第 5 轮异常——NSIS 静默安装退出码 0，但 120 秒内在候选路径
 # 找不到主程序。本轮在定位阶段不抛错，先把证据全量落盘：
 #   A. Defender 基线状态（实时保护/已有检出）
 #   B. 静默安装 + 等安装子进程排空（NSIS 会自复制重拉，-Wait 只等父进程）
 #   C. 定位：注册表卸载项 InstallLocation、候选目录全量清单、
-#      LOCALAPPDATA/APPDATA/ProgramFiles(x86) 全域搜 expenseowl*.exe
+#      LOCALAPPDATA/APPDATA/ProgramFiles(x86) 全域搜 baoxiao-taizhang*.exe
 #   D. Defender 证据：Operational 事件日志（安装时间窗）+ MpThreat 检出
 #   E. 找到主程序则继续全链：启动→窗口→sidecar/健康/数据目录→截图→
 #      WM_CLOSE→断言 sidecar 退出
@@ -102,20 +102,20 @@ function Find-MainExe([string]$Tag) {
              Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
     $hits = @()
     foreach ($r in $roots) {
-        $found = Get-ChildItem -Path $r -Recurse -Filter 'expenseowl*.exe' -File -ErrorAction SilentlyContinue
+        $found = Get-ChildItem -Path $r -Recurse -Filter 'baoxiao-taizhang*.exe' -File -ErrorAction SilentlyContinue
         foreach ($f in $found) { $hits += $f }
     }
-    if (-not $hits) { Log '全域搜索 expenseowl*.exe：零命中'; return $null }
+    if (-not $hits) { Log '全域搜索 baoxiao-taizhang*.exe：零命中'; return $null }
     foreach ($f in $hits) { Log ("命中: {0}（{1} 字节）" -f $f.FullName, $f.Length) }
     # 每个命中所在目录给全量清单（看 sidecar 是否同行、文件是否齐）
     $dirs = $hits | ForEach-Object { $_.DirectoryName } | Select-Object -Unique
     foreach ($d in $dirs) { Dump-Dir $d "命中目录 $d" }
-    # 挑选主程序：排除安装包本体与 sidecar；优先 ExpenseOwl.exe，其次 expenseowl-tauri.exe
+    # 挑选主程序：排除安装包本体与 sidecar；优先 baoxiao-taizhang.exe
     $cands = $hits | Where-Object {
-        $_.Name -ne 'expenseowl-svc.exe' -and $_.FullName -ne $script:Installer
+        $_.Name -ne 'ledger-svc.exe' -and $_.FullName -ne $script:Installer
     }
-    $pick = $cands | Where-Object { $_.Name -ieq 'ExpenseOwl.exe' } | Select-Object -First 1
-    if (-not $pick) { $pick = $cands | Where-Object { $_.Name -ieq 'expenseowl-tauri.exe' } | Select-Object -First 1 }
+    $pick = $cands | Where-Object { $_.Name -ieq 'baoxiao-taizhang.exe' } | Select-Object -First 1
+    if (-not $pick) { $pick = $cands | Where-Object { $_.Name -ieq 'baoxiao-taizhang.exe' } | Select-Object -First 1 }
     if (-not $pick) { $pick = $cands | Select-Object -First 1 }
     if ($pick) { Log "选定主程序: $($pick.FullName)" } else { Log '命中里没有可作主程序的文件' }
     return $pick
@@ -151,7 +151,7 @@ try {
     $drained = $false
     while ((Get-Date) -lt $drainDeadline -and -not $drained) {
         $busy = Get-Process -ErrorAction SilentlyContinue |
-                Where-Object { $_.ProcessName -match 'setup|ExpenseOwl' -or ($_.Path -and $_.Path -eq $script:Installer) }
+                Where-Object { $_.ProcessName -match 'setup|baoxiao' -or ($_.Path -and $_.Path -eq $script:Installer) }
         if (-not $busy) { $drained = $true }
         else {
             Log ("安装相关进程仍在跑: " + (($busy | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', '))
@@ -169,21 +169,21 @@ try {
     $script:RegInstallDir = $null
     foreach ($rr in $regRoots) {
         $entries = Get-ItemProperty $rr -ErrorAction SilentlyContinue |
-                   Where-Object { $_.DisplayName -match 'ExpenseOwl' }
+                   Where-Object { $_.DisplayName -match '报销台账工作台' }
         foreach ($e in $entries) {
             Log "卸载项: DisplayName=$($e.DisplayName) Version=$($e.DisplayVersion) InstallLocation=$($e.InstallLocation) DisplayIcon=$($e.DisplayIcon) UninstallString=$($e.UninstallString)（键: $rr）"
             if ($e.InstallLocation) { $script:RegInstallDir = $e.InstallLocation }
         }
     }
-    if (-not $script:RegInstallDir) { Log '注册表里没有 ExpenseOwl 卸载项（或无 InstallLocation）' }
+    if (-not $script:RegInstallDir) { Log '注册表里没有报销台账工作台卸载项（或无 InstallLocation）' }
     else { Dump-Dir $script:RegInstallDir '注册表 InstallLocation' }
 
     Step '候选目录全量清单'
     $candDirs = @(
-        (Join-Path $env:LOCALAPPDATA 'ExpenseOwl'),
-        (Join-Path $env:LOCALAPPDATA 'Programs\ExpenseOwl'),
-        (Join-Path $env:ProgramFiles 'ExpenseOwl'),
-        (Join-Path ${env:ProgramFiles(x86)} 'ExpenseOwl')
+        (Join-Path $env:LOCALAPPDATA '报销台账工作台'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\报销台账工作台'),
+        (Join-Path $env:ProgramFiles '报销台账工作台'),
+        (Join-Path ${env:ProgramFiles(x86)} '报销台账工作台')
     ) | Select-Object -Unique
     foreach ($d in $candDirs) { Dump-Dir $d '候选目录' }
 
@@ -224,7 +224,7 @@ try {
         Log '=== 定性：安装后主程序不在磁盘上（两轮全域搜索零可用命中）——结合 Defender 证据判断拦截/隔离，或安装未真正落盘 ==='
         throw '主程序未找到（证据已落盘）'
     }
-    $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'expenseowl-svc.exe'
+    $script:SidecarPath = Join-Path (Split-Path $script:MainExe) 'ledger-svc.exe'
     Log "主程序: $($script:MainExe)；sidecar 同目录存在: $(Test-Path $script:SidecarPath)"
 
     Step '启动壳并等主窗口（超时 90s）'
@@ -246,7 +246,7 @@ try {
                 Log ("诊断进程: pid={0} file={1} hwnd={2} title='{3}'" -f $pp.Id, (Split-Path $pp.Path -Leaf), $pp.MainWindowHandle, $pp.MainWindowTitle)
             }
             if (-not $procs) { Log '诊断进程: 安装目录下无任何进程在跑' }
-            $plog = Join-Path (Split-Path $script:MainExe) 'expenseowl-pilot.log'
+            $plog = Join-Path (Split-Path $script:MainExe) 'baoxiao-workbench.log'
             if (Test-Path $plog) { Get-Content $plog -Tail 5 | ForEach-Object { Log "  pilot.log: $_" } }
             else { Log '诊断: 安装目录下还没有 pilot.log' }
         }
@@ -257,7 +257,7 @@ try {
 
     Step '断言 sidecar 在跑 + 数据目录 + 健康检查（超时 60s）'
     $deadline = (Get-Date).AddSeconds(60)
-    $dataRoot = Join-Path $env:APPDATA 'com.expenseowl.pilot'
+    $dataRoot = Join-Path $env:APPDATA 'com.baoxiao.workbench'
     $okAll = $false
     while ((Get-Date) -lt $deadline -and -not $okAll) {
         Start-Sleep -Seconds 2
@@ -282,7 +282,9 @@ try {
     Step '取首页 HTML 存证'
     $page = Invoke-WebRequest -Uri "http://127.0.0.1:$($script:Port)/" -TimeoutSec 10 -ErrorAction Stop
     $page.Content | Out-File -FilePath $PagePath -Encoding UTF8
-    Log "首页长度: $($page.Content.Length)；含 ExpenseOwl 字样: $($page.Content -match 'ExpenseOwl|expenseowl')"
+    Log "首页长度: $($page.Content.Length)；含 ExpenseOwl 字样: $($page.Content -match 'ExpenseOwl|expenseowl')；含报销台账工作台: $($page.Content -match '报销台账工作台')"
+    Assert (-not ($page.Content -match 'ExpenseOwl|expenseowl')) '首页仍含 ExpenseOwl 字样（改名未生效）'
+    Assert ($page.Content -match '报销台账工作台') '首页未见新品牌名报销台账工作台' 
     if ($page.Content.Length -le 200) { throw '首页内容过短，疑似没渲染' }
 
     Step '等 WebView 导航完成并截图'
@@ -316,11 +318,11 @@ try {
 } finally {
     $pilotLog = $null
     if ($script:MainExe) {
-        $byExe = Join-Path (Split-Path $script:MainExe) 'expenseowl-pilot.log'
+        $byExe = Join-Path (Split-Path $script:MainExe) 'baoxiao-workbench.log'
         if (Test-Path $byExe) { $pilotLog = $byExe }
     }
     if (-not $pilotLog) {
-        $alt = Join-Path $env:TEMP 'expenseowl-pilot.log'
+        $alt = Join-Path $env:TEMP 'baoxiao-workbench.log'
         if (Test-Path $alt) { $pilotLog = $alt }
     }
     if ($pilotLog) {

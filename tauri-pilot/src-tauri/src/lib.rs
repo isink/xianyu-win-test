@@ -1,5 +1,5 @@
-// ExpenseOwl Tauri 壳（试点）
-// 逻辑：setup 时把 ExpenseOwl 单二进制作为 sidecar 拉起，
+// 报销台账工作台 Tauri 壳
+// 逻辑：setup 时把记账服务单二进制作为 sidecar 拉起，
 //   -config/-data 指向 Tauri app_data_dir 下的 config/ 与 data/；
 //   -listen 127.0.0.1:<port>，port 先探 8080，被占则顺延，仍不行取系统空闲端口；
 // 健康检查 /api/health 通过后把主窗口导航到 http://127.0.0.1:<port>/；
@@ -28,10 +28,10 @@ fn log(msg: &str) {
         let mut v = Vec::new();
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
-                v.push(dir.join("expenseowl-pilot.log"));
+                v.push(dir.join("baoxiao-workbench.log"));
             }
         }
-        v.push(std::env::temp_dir().join("expenseowl-pilot.log"));
+        v.push(std::env::temp_dir().join("baoxiao-workbench.log"));
         v
     });
     for path in paths {
@@ -124,8 +124,8 @@ pub fn run() {
             let listen = format!("127.0.0.1:{port}");
             let sidecar = app
                 .shell()
-                .sidecar("expenseowl-svc")
-                .expect("sidecar 'expenseowl' not configured")
+                .sidecar("ledger-svc")
+                .expect("sidecar 'ledger-svc' not configured")
                 .args([
                     "-config",
                     config_dir.to_string_lossy().as_ref(),

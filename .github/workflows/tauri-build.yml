@@ -36,10 +36,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path tauri-pilot/src-tauri/binaries | Out-Null
-          Copy-Item files/expenseowl-win64.exe tauri-pilot/src-tauri/binaries/expenseowl-svc-x86_64-pc-windows-msvc.exe -Force
-          $h = (Get-FileHash tauri-pilot/src-tauri/binaries/expenseowl-svc-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
+          Copy-Item files/expenseowl-win64.exe tauri-pilot/src-tauri/binaries/ledger-svc-x86_64-pc-windows-msvc.exe -Force
+          $h = (Get-FileHash tauri-pilot/src-tauri/binaries/ledger-svc-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "sidecar sha256 = $h"
-          if ($h -ne '3e4e6bdd1a2a75a4add798a90322f5caec099253549bad4db419d20b085b5670') { throw 'sidecar 不是已验正确版' }
+          if ($h -ne 'f019e6ee29d12e7de6f771b981994c390ea0ee57492c26a25dc0f75a191a8b19') { throw 'sidecar 不是已验正确版' }
 
       - name: Install Tauri CLI deps
         shell: pwsh

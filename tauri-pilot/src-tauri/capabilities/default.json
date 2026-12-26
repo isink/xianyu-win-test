@@ -1,1 +1,1 @@
-{"$schema":"../gen/schemas/desktop-schema.json","description":"pilot default capabilities: core + sidecar execute","identifier":"default","permissions":["core:default",{"allow":[{"name":"binaries/expenseowl-svc","sidecar":true}],"identifier":"shell:allow-execute"}],"windows":["main"]}
+{"$schema":"../gen/schemas/desktop-schema.json","description":"pilot default capabilities: core + sidecar execute","identifier":"default","permissions":["core:default",{"allow":[{"name":"binaries/ledger-svc","sidecar":true}],"identifier":"shell:allow-execute"}],"windows":["main"]}
