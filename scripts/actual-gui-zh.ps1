@@ -233,12 +233,20 @@ function Find-LanguageSelect($Items) {
     if ($byName) { Log "策略A（当前值按钮名，无标签参照）命中: '$($byName.Name)'"; return $byName }
     return $null
 }
-function Find-LanguageOption {
-    $patterns = @('简体','中文','Chinese','zh-Hans','Simplified')
+function Dump-PopoverButtons([string]$Tag, $Anchor) {
+    $items = Get-UiTree
+    $hits = $items | Where-Object { $_.Name -ne '' -and $_.X -gt 700 -and $_.Y -ge ($Anchor.Y - 5) }
+    Log "--- 下拉区域控件 [$Tag]：$($hits.Count) 个（锚点 y=$($Anchor.Y)） ---"
+    foreach ($h in $hits) { Log ("  [{0}] '{1}' @({2},{3}) {4}x{5}" -f $h.Type, $h.Name, $h.X, $h.Y, $h.W, $h.H) }
+}
+# 只认简体中文选项：第 6 轮教训——'中文' 模糊匹配先命中了 '繁體中文'（繁体），
+# 误切繁体。故这里按优先级匹配简体字样，并硬排除含 '繁'/'Traditional' 的项。
+function Find-SimplifiedOption {
+    $patterns = @('简体中文','简体','簡體中文','簡體','Simplified Chinese','zh-Hans')
     $items = Get-UiTree
     foreach ($p in $patterns) {
-        $hit = $items | Where-Object { $_.Name -like "*$p*" -and $_.Type -in @('ListItem','MenuItem','Button','Text','Hyperlink','DataItem') } | Select-Object -First 1
-        if ($hit) { Log "主窗口命中中文选项候选: [$($hit.Type)] '$($hit.Name)'"; return $hit }
+        $hit = $items | Where-Object { $_.Name -like "*$p*" -and $_.Name -notlike '*繁*' -and $_.Name -notlike '*Traditional*' -and $_.Type -in @('ListItem','MenuItem','Button','Text','Hyperlink','DataItem') } | Select-Object -First 1
+        if ($hit) { Log "主窗口命中简体选项候选: [$($hit.Type)] '$($hit.Name)'"; return $hit }
     }
     # 兜底：popover 若挂在同进程的独立顶层窗口，扫桌面同进程窗口
     try {
@@ -252,9 +260,9 @@ function Find-LanguageOption {
                 $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
                 foreach ($e in $all) {
                     foreach ($p in $patterns) {
-                        if ($e.Current.Name -like "*$p*") {
+                        if ($e.Current.Name -like "*$p*" -and $e.Current.Name -notlike '*繁*' -and $e.Current.Name -notlike '*Traditional*') {
                             $hit = Convert-El $e
-                            Log "同进程弹出窗口命中中文选项候选: [$($hit.Type)] '$($hit.Name)'"
+                            Log "同进程弹出窗口命中简体选项候选: [$($hit.Type)] '$($hit.Name)'"
                             return $hit
                         }
                     }
@@ -466,40 +474,64 @@ try {
         $sel = Find-LanguageSelect $items
         Assert ($null -ne $sel) '滚动后语言下拉按钮丢失'
         Log "滚动后语言下拉: '$($sel.Name)' aid='$($sel.Aid)' @($($sel.X),$($sel.Y)) $($sel.W)x$($sel.H)"
-        # 打开下拉：滚动入视后坐标点击（最接近真人）→ Invoke → SetFocus+Enter，三级兜底；
-        # 每级之间先查选项，避免把已打开的下拉又点关
+        # 打开下拉：滚动入视后坐标点击（第 6 轮已证明能打开，选项是 Button 型控件）。
+        # 选项列表是虚拟化的：简体项可能不在首屏渲染里，需在 popover 内滚轮翻找。
         $opt = $null
+        $pickedByKeyboard = $false
         $rect = Get-WindowRect
         $cx = $sel.X + [int]($sel.W / 2); $cy = $sel.Y + [int]($sel.H / 2)
         if ($cx -ge $rect.Left -and $cx -le $rect.Right -and $cy -ge $rect.Top -and $cy -le $rect.Bottom) {
             [WinGui]::ClickAt($cx, $cy); Log "已坐标点击打开语言下拉 @($cx,$cy)"
             Start-Sleep -Seconds 3
-            Dump-Options '坐标点击后'
-            $opt = Find-LanguageOption
-        } else { Log "语言按钮坐标 ($cx,$cy) 在窗口外，跳过坐标点击" }
-        if (-not $opt) {
+        } else {
+            Log "语言按钮坐标 ($cx,$cy) 在窗口外，改 Invoke 打开"
             try {
                 $pat = $sel.El.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
                 $pat.Invoke(); Log '已 Invoke 打开语言下拉'
             } catch { Log "Invoke 打开下拉失败: $($_.Exception.Message)" }
             Start-Sleep -Seconds 3
-            Dump-Options 'Invoke 打开后'
-            [void](Dump-Ui '下拉展开尝试后全树')
-            $opt = Find-LanguageOption
         }
+        Dump-PopoverButtons '刚打开' $sel
+        $opt = Find-SimplifiedOption
+        # popover 内滚轮翻找（先下后上，每滚一次重搜）
+        $hoverX = $cx; $hoverY = $cy + 170
+        for ($t = 0; $t -lt 4 -and -not $opt; $t++) {
+            [WinGui]::SetCursorPos($hoverX, $hoverY); [WinGui]::Wheel(-600)
+            Start-Sleep -Seconds 1
+            Dump-PopoverButtons "下滚第 $($t+1) 次" $sel
+            $opt = Find-SimplifiedOption
+        }
+        for ($t = 0; $t -lt 4 -and -not $opt; $t++) {
+            [WinGui]::SetCursorPos($hoverX, $hoverY); [WinGui]::Wheel(600)
+            Start-Sleep -Seconds 1
+            Dump-PopoverButtons "上滚第 $($t+1) 次" $sel
+            $opt = Find-SimplifiedOption
+        }
+        # 键盘兜底：方向键在 listbox 里移动焦点，读 FocusedElement 找简体，命中回车
         if (-not $opt) {
-            try {
-                $sel.El.SetFocus(); Start-Sleep -Milliseconds 600
-                [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-                Log '已 SetFocus+Enter 尝试打开语言下拉'
-            } catch { Log "SetFocus+Enter 失败: $($_.Exception.Message)" }
-            Start-Sleep -Seconds 3
-            Dump-Options '键盘打开后'
-            $opt = Find-LanguageOption
+            Log '滚轮翻找未命中，改键盘方向键兜底'
+            for ($k = 0; $k -lt 10 -and -not $opt; $k++) {
+                [System.Windows.Forms.SendKeys]::SendWait('{UP}')
+                Start-Sleep -Milliseconds 800
+                try {
+                    $fe = [System.Windows.Automation.AutomationElement]::FocusedElement
+                    if ($fe -and $fe.Current.Name) {
+                        Log "焦点元素[$k]: '$($fe.Current.Name)'"
+                        if ($fe.Current.Name -like '*简体*' -or $fe.Current.Name -like '*簡體*') {
+                            if ($fe.Current.Name -notlike '*繁*') {
+                                $opt = Convert-El $fe
+                                [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+                                $pickedByKeyboard = $true
+                                Log '键盘已选中简体选项并回车'
+                            }
+                        }
+                    }
+                } catch { Log "读焦点元素失败: $($_.Exception.Message)" }
+            }
         }
-        Assert ($null -ne $opt) '语言下拉展开后没找到简体中文选项（选项清单见日志）'
-        Log "中文选项: [$($opt.Type)] '$($opt.Name)' @($($opt.X),$($opt.Y))"
-        Click-Option $opt
+        Assert ($null -ne $opt) '语言下拉里翻找多轮仍没找到简体中文选项（下拉区域清单见日志）'
+        Log "简体选项: [$($opt.Type)] '$($opt.Name)' @($($opt.X),$($opt.Y))"
+        if (-not $pickedByKeyboard) { Click-Option $opt }
         Start-Sleep -Seconds 6
         [void](Dump-Ui '语言切换后')
         $items = Get-UiTree
@@ -509,7 +541,13 @@ try {
             if ($items | Where-Object { $_.Name -like "*$m*" } | Select-Object -First 1) { $foundMarkers += $m }
         }
         Log "中文界面标志命中: $($foundMarkers -join '、')"
-        Assert ($foundMarkers.Count -ge 2) "切换后中文标志不足（命中 $($foundMarkers.Count) 个），语言可能未生效"
+        $tradMarkers = @('預算','帳戶','設定')
+        $foundTrad = @()
+        foreach ($m in $tradMarkers) {
+            if ($items | Where-Object { $_.Name -like "*$m*" } | Select-Object -First 1) { $foundTrad += $m }
+        }
+        if ($foundTrad.Count -gt 0) { Log "⚠️ 另检出繁体标志: $($foundTrad -join '、')（若简体不足即是误选繁体）" }
+        Assert ($foundMarkers.Count -ge 2) "切换后简体中文标志不足（命中 $($foundMarkers.Count) 个），语言可能未生效"
         $script:LanguageSwitched = $true
         # 滚动到语言分节，让设置页截图带上已切换状态
         $items = Get-UiTree
