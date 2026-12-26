@@ -85,16 +85,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // 5) 总览汇总页
     await goHash('#/overview');
-    await waitText('Expense Breakdown');
+    await waitText('支出构成');
     await sleep(1200);
     await shot('04-总览汇总.png');
 
     // 6) 导出页（设置页的 Import & Export 面板）
     await goHash('#/settings');
-    await waitText('Import & Export');
+    await waitText('导入与导出');
     await page.evaluate(() => {
       const els = [...document.querySelectorAll('h2,h3,legend,div,span')];
-      const el = els.find((e) => e.children.length === 0 && e.textContent.trim() === 'Import & Export');
+      const el = els.find((e) => e.children.length === 0 && e.textContent.trim() === '导入与导出');
       if (el) el.scrollIntoView({ block: 'center' });
     });
     await sleep(800);
