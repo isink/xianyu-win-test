@@ -39,7 +39,7 @@ jobs:
           Copy-Item files/expenseowl-win64.exe tauri-pilot/src-tauri/binaries/ledger-svc-x86_64-pc-windows-msvc.exe -Force
           $h = (Get-FileHash tauri-pilot/src-tauri/binaries/ledger-svc-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash.ToLower()
           Write-Host "sidecar sha256 = $h"
-          if ($h -ne '4866771c80e3bbc4b766ac0454b3ccb4ec85ea8207769db3cc8fea7d48e44c2f') { throw 'sidecar 不是已验正确版' }
+          if ($h -ne '405f3449644c56a27fa0d13b103a08d9e477f503370c155126e093d24c21d736') { throw 'sidecar 不是已验正确版' }
 
       - name: Install Tauri CLI deps
         shell: pwsh
