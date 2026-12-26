@@ -75,6 +75,18 @@ public static class WinGui {
         mouse_event(0x0004, 0, 0, 0, IntPtr.Zero);
     }
     public static void Wheel(int delta) { mouse_event(0x0800, 0, 0, (uint)delta, IntPtr.Zero); }
+    [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public KEYBDINPUT ki; }
+    [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+    [DllImport("user32.dll")] public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+    public static void TypeUnicode(string text) {
+        foreach (char c in text) {
+            INPUT[] down = new INPUT[1]; down[0].type = 1; down[0].ki.wScan = c; down[0].ki.dwFlags = 0x0004;
+            INPUT[] up = new INPUT[1]; up[0].type = 1; up[0].ki.wScan = c; up[0].ki.dwFlags = 0x0004 | 0x0002;
+            SendInput(1, down, Marshal.SizeOf(typeof(INPUT)));
+            SendInput(1, up, Marshal.SizeOf(typeof(INPUT)));
+            System.Threading.Thread.Sleep(60);
+        }
+    }
 }
 '@
 Add-Type -AssemblyName System.Drawing
@@ -492,44 +504,44 @@ try {
             Start-Sleep -Seconds 3
         }
         Dump-PopoverButtons '刚打开' $sel
+        Save-Shot 'step3b-popover.png'
         $opt = Find-SimplifiedOption
-        # popover 内滚轮翻找（先下后上，每滚一次重搜）
-        $hoverX = $cx; $hoverY = $cy + 170
-        for ($t = 0; $t -lt 4 -and -not $opt; $t++) {
-            [WinGui]::SetCursorPos($hoverX, $hoverY); [WinGui]::Wheel(-600)
-            Start-Sleep -Seconds 1
-            Dump-PopoverButtons "下滚第 $($t+1) 次" $sel
+        # 方向键遍历：listbox 打开停在尾部（繁體中文在末尾），高亮逐项上移时虚拟
+        # 窗口会跟随渲染；每按一次重搜全树。第 7 轮实测滚轮对此 popover 无效，弃用。
+        for ($t = 0; $t -lt 14 -and -not $opt; $t++) {
+            [System.Windows.Forms.SendKeys]::SendWait('{UP}')
+            Start-Sleep -Milliseconds 900
+            Dump-PopoverButtons "上移第 $($t+1) 次" $sel
             $opt = Find-SimplifiedOption
         }
+        # 翻页键兜底：END 回到尾部后逐页上翻
         for ($t = 0; $t -lt 4 -and -not $opt; $t++) {
-            [WinGui]::SetCursorPos($hoverX, $hoverY); [WinGui]::Wheel(600)
-            Start-Sleep -Seconds 1
-            Dump-PopoverButtons "上滚第 $($t+1) 次" $sel
+            [System.Windows.Forms.SendKeys]::SendWait('{PGUP}')
+            Start-Sleep -Milliseconds 900
+            Dump-PopoverButtons "上翻页第 $($t+1) 次" $sel
             $opt = Find-SimplifiedOption
         }
-        # 键盘兜底：方向键在 listbox 里移动焦点，读 FocusedElement 找简体，命中回车
+        # Unicode 首字打字定位兜底：listbox 支持 typeahead，按「简体中文」打字跳转
         if (-not $opt) {
-            Log '滚轮翻找未命中，改键盘方向键兜底'
-            for ($k = 0; $k -lt 10 -and -not $opt; $k++) {
-                [System.Windows.Forms.SendKeys]::SendWait('{UP}')
-                Start-Sleep -Milliseconds 800
-                try {
-                    $fe = [System.Windows.Automation.AutomationElement]::FocusedElement
-                    if ($fe -and $fe.Current.Name) {
-                        Log "焦点元素[$k]: '$($fe.Current.Name)'"
-                        if ($fe.Current.Name -like '*简体*' -or $fe.Current.Name -like '*簡體*') {
-                            if ($fe.Current.Name -notlike '*繁*') {
-                                $opt = Convert-El $fe
-                                [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-                                $pickedByKeyboard = $true
-                                Log '键盘已选中简体选项并回车'
-                            }
-                        }
-                    }
-                } catch { Log "读焦点元素失败: $($_.Exception.Message)" }
+            Log '方向键遍历未命中，改 Unicode 打字定位'
+            [WinGui]::TypeUnicode('简体中文')
+            Start-Sleep -Seconds 1
+            Dump-PopoverButtons '打字定位后' $sel
+            $opt = Find-SimplifiedOption
+            if (-not $opt) {
+                # typeahead 命中项未必进 UIA 树，直接回车选当前高亮，再靠切换后标志验证
+                [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+                Start-Sleep -Seconds 2
+                $probe = Get-UiTree
+                $probeSel = Find-LanguageSelect $probe
+                if ($probeSel -and $probeSel.Name -like '*简体*') {
+                    Log "打字定位+回车后下拉值已变为 '$($probeSel.Name)'，视为已选中"
+                    $opt = $probeSel
+                    $pickedByKeyboard = $true
+                }
             }
         }
-        Assert ($null -ne $opt) '语言下拉里翻找多轮仍没找到简体中文选项（下拉区域清单见日志）'
+        Assert ($null -ne $opt) '语言下拉里遍历多轮仍没找到简体中文选项（下拉区域清单见日志）'
         Log "简体选项: [$($opt.Type)] '$($opt.Name)' @($($opt.X),$($opt.Y))"
         if (-not $pickedByKeyboard) { Click-Option $opt }
         Start-Sleep -Seconds 6
@@ -558,6 +570,9 @@ try {
 
     # ---------- FLOW 4: 预算主界面（中文） ----------
     $flow4 = TryStep 4 '预算主界面（中文）截图' {
+        # 若 FLOW3 失败时下拉还开着，先 ESC 关掉，避免遮挡导航
+        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        Start-Sleep -Seconds 1
         $items = Get-UiTree
         $budget = $items | Where-Object { $_.Name -eq '预算' -or $_.Name -eq 'Budget' } | Select-Object -First 1
         Assert ($null -ne $budget) '导航里没找到 预算/Budget'
