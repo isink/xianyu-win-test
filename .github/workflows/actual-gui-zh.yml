@@ -1,0 +1,37 @@
+# Actual Budget 中文界面切换补验（实验性）
+# 在 windows-latest 上：下载官方 v26.12.0 → 校验 → 静默安装 → 启动 →
+# 配置页 Start → 设服务器密码 → 实例登录 → Start budgeting 进主界面 →
+# 设置页把 Display language 切到简体中文（react-aria 下拉，第 4 轮实测
+# 定位：[Button] 'System default'）→ 截中文设置页/预算主界面/欢迎页。
+# 每步截图存 artifact，卡住的步骤在日志里如实记录。
+# 已知限制：runner 桌面 1024x768、无真实 GPU；最终视觉验收留真桌面。
+# 触发：手动（workflow_dispatch）。结果：Actions 运行页 → Artifacts 下载
+# actual-gui-zh 日志包（step0..step6 截图 / gui-zh-results.log）。
+name: Actual GUI Chinese (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gui-zh:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Drive Actual GUI Chinese flow (language switch + screenshots)
+        shell: pwsh
+        run: ./scripts/actual-gui-zh.ps1
+
+      - name: Upload GUI Chinese artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-gui-zh-${{ github.run_number }}
+          path: artifacts/actual-gui-zh/
+          if-no-files-found: warn
+          retention-days: 30
