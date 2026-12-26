@@ -217,15 +217,20 @@ function Dump-Options([string]$Tag) {
     foreach ($o in $opts) { Log ("  [{0}] '{1}' @({2},{3}) {4}x{5}" -f $o.Type, $o.Name, $o.X, $o.Y, $o.W, $o.H) }
 }
 # 语言下拉定位：第 4 轮实测——真正的控件是 [Button] 'System default'（Name=当前值），
-# 位于 'Display language' 标签 (481,1587) 右下方 (850,1631)。旧驱动抓的是分节 Text。
+# 位于 'Display language' 标签 (481,1587) 右下方 (850,1631)。
+# ⚠️ 第 5 轮教训：页面上有两个 'System default' 按钮——(850,549) 那个是主题（Theme）
+# 选择器，(850,1631) 才是语言选择器。故必须以标签相对位置（策略B）为准，名字策略
+# 只能兜底且必须排除标签上方的同名按钮。
 function Find-LanguageSelect($Items) {
-    $byName = $Items | Where-Object { $_.Type -eq 'Button' -and $_.Name -in @('System default','English','English (US)','English (UK)') } | Select-Object -First 1
-    if ($byName) { Log "策略A（当前值按钮名）命中语言下拉: '$($byName.Name)'"; return $byName }
     $label = $Items | Where-Object { $_.Type -eq 'Text' -and $_.Name -eq 'Display language' } | Select-Object -First 1
     if ($label) {
         $cand = $Items | Where-Object { $_.Type -eq 'Button' -and $_.X -gt ($label.X + 200) -and $_.Y -ge ($label.Y - 20) -and $_.Y -le ($label.Y + 160) } | Sort-Object Y | Select-Object -First 1
-        if ($cand) { Log "策略B（标签相对位置）命中语言下拉: '$($cand.Name)' @($($cand.X),$($cand.Y))"; return $cand }
+        if ($cand) { Log "策略B（标签相对位置）命中语言下拉: '$($cand.Name)' aid='$($cand.Aid)' @($($cand.X),$($cand.Y))"; return $cand }
+        $byNameBelow = $Items | Where-Object { $_.Type -eq 'Button' -and $_.Name -in @('System default','English','English (US)','English (UK)') -and $_.Y -gt $label.Y } | Sort-Object Y | Select-Object -First 1
+        if ($byNameBelow) { Log "策略A2（标签下方的当前值按钮）命中语言下拉: '$($byNameBelow.Name)' aid='$($byNameBelow.Aid)'"; return $byNameBelow }
     }
+    $byName = $Items | Where-Object { $_.Type -eq 'Button' -and $_.Name -in @('System default','English','English (US)','English (UK)') } | Select-Object -First 1
+    if ($byName) { Log "策略A（当前值按钮名，无标签参照）命中: '$($byName.Name)'"; return $byName }
     return $null
 }
 function Find-LanguageOption {
@@ -446,35 +451,41 @@ try {
         Assert ($null -ne $settings) '主界面没找到 Settings 入口'
         Click-Item $settings
         Start-Sleep -Seconds 5
+        # 先关掉欢迎导览卡，避免它遮挡后续点击区域
+        $items = Get-UiTree
+        $tourClose = $items | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Close' -and $_.W -le 30 } | Select-Object -First 1
+        if ($tourClose) { Click-Item $tourClose; Start-Sleep -Seconds 1; Log '已关掉欢迎导览卡' }
         [void](Dump-Ui '设置页')
         $items = Get-UiTree
         $sel = Find-LanguageSelect $items
-        Assert ($null -ne $sel) '没定位到语言下拉按钮（策略A/B 都未命中，见设置页清单）'
-        Log "语言下拉按钮: '$($sel.Name)' @($($sel.X),$($sel.Y)) $($sel.W)x$($sel.H)"
+        Assert ($null -ne $sel) '没定位到语言下拉按钮（策略B/A 都未命中，见设置页清单）'
+        Log "语言下拉按钮: '$($sel.Name)' aid='$($sel.Aid)' @($($sel.X),$($sel.Y)) $($sel.W)x$($sel.H)"
         [void](Scroll-IntoView $sel)
         Start-Sleep -Seconds 2
         $items = Get-UiTree
         $sel = Find-LanguageSelect $items
         Assert ($null -ne $sel) '滚动后语言下拉按钮丢失'
-        Log "滚动后语言下拉: '$($sel.Name)' @($($sel.X),$($sel.Y)) $($sel.W)x$($sel.H)"
-        # 打开下拉：Invoke → 坐标点击（须在窗口内）→ SetFocus+Enter，三级兜底
+        Log "滚动后语言下拉: '$($sel.Name)' aid='$($sel.Aid)' @($($sel.X),$($sel.Y)) $($sel.W)x$($sel.H)"
+        # 打开下拉：滚动入视后坐标点击（最接近真人）→ Invoke → SetFocus+Enter，三级兜底；
+        # 每级之间先查选项，避免把已打开的下拉又点关
         $opt = $null
-        try {
-            $pat = $sel.El.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-            $pat.Invoke(); Log '已 Invoke 打开语言下拉'
-        } catch { Log "Invoke 打开下拉失败: $($_.Exception.Message)" }
-        Start-Sleep -Seconds 3
-        Dump-Options 'Invoke 打开后'
-        $opt = Find-LanguageOption
+        $rect = Get-WindowRect
+        $cx = $sel.X + [int]($sel.W / 2); $cy = $sel.Y + [int]($sel.H / 2)
+        if ($cx -ge $rect.Left -and $cx -le $rect.Right -and $cy -ge $rect.Top -and $cy -le $rect.Bottom) {
+            [WinGui]::ClickAt($cx, $cy); Log "已坐标点击打开语言下拉 @($cx,$cy)"
+            Start-Sleep -Seconds 3
+            Dump-Options '坐标点击后'
+            $opt = Find-LanguageOption
+        } else { Log "语言按钮坐标 ($cx,$cy) 在窗口外，跳过坐标点击" }
         if (-not $opt) {
-            $rect = Get-WindowRect
-            $cx = $sel.X + [int]($sel.W / 2); $cy = $sel.Y + [int]($sel.H / 2)
-            if ($cx -ge $rect.Left -and $cx -le $rect.Right -and $cy -ge $rect.Top -and $cy -le $rect.Bottom) {
-                [WinGui]::ClickAt($cx, $cy); Log "已坐标点击打开语言下拉 @($cx,$cy)"
-                Start-Sleep -Seconds 3
-                Dump-Options '坐标点击后'
-                $opt = Find-LanguageOption
-            } else { Log "语言按钮坐标 ($cx,$cy) 在窗口外，跳过坐标点击" }
+            try {
+                $pat = $sel.El.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                $pat.Invoke(); Log '已 Invoke 打开语言下拉'
+            } catch { Log "Invoke 打开下拉失败: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 3
+            Dump-Options 'Invoke 打开后'
+            [void](Dump-Ui '下拉展开尝试后全树')
+            $opt = Find-LanguageOption
         }
         if (-not $opt) {
             try {
