@@ -42,9 +42,12 @@ jobs:
           Copy-Item -Path (Join-Path $srcRoot '*') -Destination (Join-Path $work 'src') -Recurse -Force
           Copy-Item cd-build/build-entry.py (Join-Path $work 'build-entry.py') -Force
           Copy-Item cd-build/monitor-svc.spec (Join-Path $work 'monitor-svc.spec') -Force
+          # 补丁文件防 CRLF：checkout 可能把 .patch 转成 CRLF，上下文必然对不上，应用前先归一化为 LF
+          $patchPath = "${{ github.workspace }}\cd-build\cd-src.patch"
+          [IO.File]::WriteAllText($patchPath, ([IO.File]::ReadAllText($patchPath) -replace "`r`n", "`n"))
           # 注意：git apply 在仓库子目录里会按仓库根解析路径并静默跳过（Skipped patch、退出码 0），
           # 必须在仓库根用 --directory 指到 src 树。
-          git apply --directory="cd-work/src" --whitespace=nowarn "${{ github.workspace }}\cd-build\cd-src.patch"
+          git apply --directory="cd-work/src" --whitespace=nowarn $patchPath
           if ($LASTEXITCODE -ne 0) { throw '本地化补丁应用失败' }
           # 覆盖层 .po 双保险：不依赖补丁的新增文件，显式拷入并校验
           $poDest = Join-Path $work 'src\changedetectionio\translations_overlay\zh\LC_MESSAGES'
