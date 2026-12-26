@@ -18,6 +18,10 @@ on:
         description: 'Expected SHA256 of the installer'
         required: true
         type: string
+      installer_size:
+        description: 'Expected size (bytes) of the installer'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -32,13 +36,13 @@ jobs:
 
       - name: Drive Actual GUI zh-Hans flow (language switch + screenshots)
         shell: pwsh
-        run: ./scripts/actual-gui-zh.ps1 -InstallerUrl '${{ inputs.installer_url }}' -ExpectedSha256 '${{ inputs.installer_sha256 }}'
+        run: ./scripts/actual-gui-zhhans.ps1 -InstallerUrl '${{ inputs.installer_url }}' -ExpectedSha256 '${{ inputs.installer_sha256 }}' -ExpectedSize ${{ inputs.installer_size }}
 
       - name: Upload GUI zh-Hans artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: actual-gui-zhhans-${{ github.run_number }}
-          path: artifacts/actual-gui-zh/
+          path: artifacts/actual-gui-zhhans/
           if-no-files-found: warn
           retention-days: 30
