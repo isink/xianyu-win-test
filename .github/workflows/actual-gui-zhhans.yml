@@ -1,0 +1,44 @@
+# Actual Budget 简体中文自建版验证（实验性）
+# 在 windows-latest 上：下载自建版安装包（workflow inputs 传入 URL+SHA256）→
+# 校验 → 静默安装 → 启动 → 配置页 Start → 设服务器密码 → 实例登录 →
+# Start budgeting 进主界面 → 设置页把 Display language 切到简体中文
+# （复用 scripts/actual-gui-zh.ps1，其 FLOW 3 已按简体严格匹配、排除繁体）
+# → 截中文设置页/预算主界面/欢迎页。每步截图存 artifact。
+# 已知限制：runner 桌面 1024x768、无真实 GPU；最终视觉验收留真桌面。
+name: Actual GUI zh-Hans selfbuilt (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      installer_url:
+        description: 'Self-built installer download URL'
+        required: true
+        type: string
+      installer_sha256:
+        description: 'Expected SHA256 of the installer'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  gui-zhhans:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Drive Actual GUI zh-Hans flow (language switch + screenshots)
+        shell: pwsh
+        run: ./scripts/actual-gui-zh.ps1 -InstallerUrl '${{ inputs.installer_url }}' -ExpectedSha256 '${{ inputs.installer_sha256 }}'
+
+      - name: Upload GUI zh-Hans artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actual-gui-zhhans-${{ github.run_number }}
+          path: artifacts/actual-gui-zh/
+          if-no-files-found: warn
+          retention-days: 30
