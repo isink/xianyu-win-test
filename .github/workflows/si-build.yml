@@ -96,7 +96,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'bun install 失败' }
           bun run build
           if ($LASTEXITCODE -ne 0) { throw 'webpack 构建失败' }
-          if (-not (Test-Path 'public\build\entrypoints.json')) { throw 'public\build\entrypoints.json 不存在' }
+          if (-not (Test-Path 'public\static\entrypoints.json')) { throw 'public\static\entrypoints.json 不存在' }
           Write-Host '前端构建完成'
 
       - name: Stage app dir (composer prod deps + bundled PHP runtime)
