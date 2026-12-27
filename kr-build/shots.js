@@ -66,7 +66,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.type('input[name="password"]', password);
     await Promise.all([
         page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {}),
-        page.click('button[type="submit"]'),
+        page.click('button.primary-button'),
     ]);
     await sleep(3000);
     console.log('after login url =', page.url());
