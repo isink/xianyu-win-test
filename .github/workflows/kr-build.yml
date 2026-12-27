@@ -104,7 +104,7 @@ jobs:
           if (-not (Test-Path 'kr-work\app\php\php.exe')) { throw '随包 php.exe 缺失' }
           # 用壳的启动参数验模块齐全
           $exts = 'php_curl.dll','php_fileinfo.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_sodium.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_soap.dll','php_sockets.dll'
-          $phpArgs = @('-n', '-d', 'extension_dir=php\ext', '-d', 'opcache.enable_cli=1')
+          $phpArgs = @('-n', '-d', 'extension_dir=php\ext', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
           foreach ($e in $exts) { $phpArgs += @('-d', "extension=$e") }
           $phpArgs += '-m'
           # extension_dir=php\ext 是相对路径，必须在应用目录内跑（壳运行时同理，cwd=应用副本）

@@ -144,6 +144,8 @@ fn php_base_args() -> Vec<String> {
         "-d".into(),
         "extension_dir=php\\ext".into(),
         "-d".into(),
+        "zend_extension=php_opcache.dll".into(),
+        "-d".into(),
         "opcache.enable_cli=1".into(),
     ];
     for ext in PHP_EXTS {

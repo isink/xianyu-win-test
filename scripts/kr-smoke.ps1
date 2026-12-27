@@ -87,7 +87,7 @@ function Save-WindowScreenshot([IntPtr]$Hwnd, [string]$OutPath) {
 
 function Get-PhpArgs {
     $exts = 'php_curl.dll','php_fileinfo.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_sodium.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_soap.dll','php_sockets.dll'
-    $a = @('-n', '-d', 'extension_dir=php\ext', '-d', 'opcache.enable_cli=1')
+    $a = @('-n', '-d', 'extension_dir=php\ext', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
     foreach ($e in $exts) { $a += @('-d', "extension=$e") }
     return $a
 }
