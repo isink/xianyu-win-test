@@ -51,8 +51,8 @@ $script:SvcProc = $null
 $script:Pw = 'Test1234' + [char]33
 
 function Get-PhpArgs {
-    $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_bcmath.dll','php_sodium.dll'
-    $a = @('-n', '-d', 'extension_dir=php\ext', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
+    $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_sodium.dll'
+    $a = @('-n', '-d', 'extension_dir=php\ext', '-d', 'opcache.enable_cli=1')
     foreach ($e in $exts) { $a += @('-d', "extension=$e") }
     return $a
 }
@@ -94,7 +94,7 @@ try {
 
     Step 'CLI 预装管理员' {
         $args = Get-PhpArgs
-        $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite', '--database-name=solidinvoice',
+        $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite',
                    '--admin-email=admin@test.local', "--admin-password=$($script:Pw)", '--locale=zh_CN',
                    "--application-url=$Base", '--disable-telemetry')
         Push-Location $AppDir

@@ -100,7 +100,7 @@ fn health_ok(port: u16) -> bool {
 }
 
 /// 随包 PHP 需要启用的扩展（与云机装配阶段 php -m 校验清单保持一致）。
-const PHP_EXTS: [&str; 15] = [
+const PHP_EXTS: [&str; 14] = [
     "php_curl.dll",
     "php_gd.dll",
     "php_intl.dll",
@@ -114,7 +114,6 @@ const PHP_EXTS: [&str; 15] = [
     "php_zip.dll",
     "php_exif.dll",
     "php_fileinfo.dll",
-    "php_bcmath.dll",
     "php_sodium.dll",
 ];
 
@@ -161,8 +160,6 @@ pub fn run() {
             cmd.arg("-n")
                 .arg("-d")
                 .arg("extension_dir=php\\ext")
-                .arg("-d")
-                .arg("zend_extension=php_opcache.dll")
                 .arg("-d")
                 .arg("opcache.enable_cli=1");
             for ext in PHP_EXTS {

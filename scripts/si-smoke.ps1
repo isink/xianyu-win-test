@@ -88,8 +88,8 @@ function Save-WindowScreenshot([IntPtr]$Hwnd, [string]$OutPath) {
 
 $script:PhpArgs = $null
 function Get-PhpArgs([string]$AppDir) {
-    $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_bcmath.dll','php_sodium.dll'
-    $a = @('-n', '-d', 'extension_dir=php\ext', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
+    $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_sodium.dll'
+    $a = @('-n', '-d', 'extension_dir=php\ext', '-d', 'opcache.enable_cli=1')
     foreach ($e in $exts) { $a += @('-d', "extension=$e") }
     return $a
 }
@@ -232,7 +232,7 @@ try {
         $env:SOLIDINVOICE_AFFILIATE_PROGRAM_ENABLED = '0'
         $pw = 'Test1234' + [char]33
         $args = Get-PhpArgs $script:AppDir
-        $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite', '--database-name=solidinvoice',
+        $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite',
                    '--admin-email=admin@test.local', "--admin-password=$pw", '--locale=zh_CN',
                    '--application-url=http://127.0.0.1:8765', '--disable-telemetry')
         Push-Location $script:AppDir
