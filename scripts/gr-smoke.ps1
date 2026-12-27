@@ -3,7 +3,8 @@
 # 前置：同一 job 已完成 `npx tauri build`，NSIS 安装包位于
 # gr-shell/src-tauri/target/release/bundle/nsis/*-setup.exe。
 # 壳行为（gr-shell/src-tauri/src/lib.rs）：窗口加载中页 → 探活本地服务 →
-# 导航到 http://127.0.0.1:<port>/；服务 = 资源目录 grist-app 里的随包 node.exe
+# 导航到 http://127.0.0.1:<port>/signin（免密登录后跳回工作区首页）；
+# 服务 = 资源目录 grist-app 里的随包 node.exe
 # 跑 _build/stubs/app/server/server.js；数据目录 %APPDATA%\com.biaoge.workbench\data；
 # 关窗 taskkill /T /F 杀掉 node 进程树。
 # 流程：静默安装 → 首启 → 主窗口出现 → node 服务监听 → 落地页 200 →

@@ -8,7 +8,11 @@
 //   环境变量 PORT=<port>（先探 8484，被占顺延 8484..=8493，再不行取系统空闲端口）
 //           GRIST_HOST=127.0.0.1（只监听本机）
 //           GRIST_DATA_DIR=<app_data_dir>/data（文档与主库只落本机自有目录）
-//           GRIST_SINGLE_USER=1（免登录直进个人工作区）
+//           不设 GRIST_SINGLE_USER（实测教训：该模式下官方把用户中间件置空，
+//             网页首页 /api/orgs 永远「user not known」、界面停在访问被拒绝页，
+//             只有按文件名直开文档可用，买家建不了文档。改走官方 MinimalLogin
+//             免密登录：壳导航先过 /signin 自动以默认用户建会话再跳回首页，
+//             买家全程无感、无密码，工作区/建文档/公式全功能可用）
 //           GRIST_IN_SERVICE=true（关键：新版 Grist 首启有 /boot 装机门，
 //             不设此项买家打开就是输 boot key 的设置页；设后跳过装机门）
 //           TYPEORM_DATABASE=<app_data_dir>/data/home.sqlite3（主库落数据目录，
@@ -19,7 +23,8 @@
 //           GRIST_PAGE_TITLE_SUFFIX=" - 数据表格工作台"
 //           GRIST_HIDE_UI_ELEMENTS=<赞助/计费/多站点等单机版无用入口>
 // 健康检查（GET / 返回 200/301/302/303 均算就绪）通过后把主窗口导航到
-// http://127.0.0.1:<port>/；主窗口关闭 / 应用退出时用 taskkill /T 杀掉整个
+// http://127.0.0.1:<port>/signin（MinimalLogin 在此自动建会话并 302 跳回
+// 个人工作区首页）；主窗口关闭 / 应用退出时用 taskkill /T 杀掉整个
 // 服务进程树（主服务还会派生公式引擎子进程，只杀主进程会留孤儿）。
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -160,7 +165,6 @@ pub fn run() {
                 .env("PORT", port.to_string())
                 .env("GRIST_HOST", "127.0.0.1")
                 .env("GRIST_DATA_DIR", data_dir.to_string_lossy().as_ref())
-                .env("GRIST_SINGLE_USER", "1")
                 .env("GRIST_IN_SERVICE", "true")
                 .env("TYPEORM_DATABASE", data_dir.join("home.sqlite3").to_string_lossy().as_ref())
                 .env("GRIST_SERVE_SAME_ORIGIN", "true")
@@ -218,7 +222,7 @@ pub fn run() {
                     if health_ok(port) {
                         log(&format!("health ok after {} tries, navigating", i + 1));
                         if let Some(win) = nav_handle.get_webview_window("main") {
-                            let url = format!("http://127.0.0.1:{port}/");
+                            let url = format!("http://127.0.0.1:{port}/signin");
                             if let Ok(u) = url.parse() {
                                 let _ = win.navigate(u);
                                 log(&format!("navigated to {url}"));

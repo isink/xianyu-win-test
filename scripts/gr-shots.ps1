@@ -1,17 +1,20 @@
 # 数据表格工作台 商品图截图（GitHub Actions windows-latest，独立 job）
 #
 # 输入：build job 上传的应用树工件（grist-app，含随包 node.exe）。
-# 流程：按壳的同一套环境变量直接起服务（数据目录为临时目录，预置演示文档）→
-# 出货树 pyodide 公式引擎测试 → 落地页/文档页 HTML 断言（中文 + 标题后缀 +
-# 无原厂支持域名）→ Edge headless 截首页与文档页 → 停服清理。
-# 演示文档：gr-build/assets/DemoDoc.grist（上游测试夹具文档，含多表数据）。
+# 流程：按壳的同一套环境变量直接起服务（数据目录为临时目录）→ 出货树
+# pyodide 公式引擎测试 → 经官方 MinimalLogin 免密登录（/signin）走 REST
+# 全链实测：个人组织/工作区 → 建文档 → 建表（含公式列）→ 录数据 →
+# 读回断言公式计算结果 → 落地页/文档页 HTML 断言（中文 + 标题后缀 +
+# 无原厂域名）→ CDP 探针截首页与文档页（等客户端真正启动完成）。
+# 注意：不用 GRIST_SINGLE_USER——该模式下网页首页接口永远 user not known，
+# 与壳的定版一致走 /signin 免密会话。
 
 [CmdletBinding()]
 param(
     [string]$AppDir      = (Join-Path $PSScriptRoot '..\artifacts-in\grist-app'),
     [string]$ArtifactDir = (Join-Path $PSScriptRoot '..\artifacts\gr-screenshots'),
-    [string]$DemoDoc     = (Join-Path $PSScriptRoot '..\gr-build\assets\DemoDoc.grist'),
     [string]$EngineTest  = (Join-Path $PSScriptRoot 'gr-engine-test.js'),
+    [string]$Probe       = (Join-Path $PSScriptRoot 'gr-cdp-probe.js'),
     [int]$Port           = 8484
 )
 
@@ -48,15 +51,15 @@ function Wait-Http200([string]$Url, [int]$TimeoutSec) {
 
 $script:ServerProc = $null
 $script:DataDir = Join-Path $env:TEMP 'gr-shots-data'
+$script:Session = $null
+$script:DocId = $null
 try {
-    Step '准备数据目录与演示文档' {
+    Step '准备数据目录' {
         Assert (Test-Path (Join-Path $AppDir 'node.exe')) '应用树里没有 node.exe'
         Assert (Test-Path (Join-Path $AppDir '_build\stubs\app\server\server.js')) '应用树里没有 server.js'
-        Assert (Test-Path $DemoDoc) "演示文档不存在: $DemoDoc"
         if (Test-Path $script:DataDir) { Remove-Item $script:DataDir -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $script:DataDir | Out-Null
-        Copy-Item $DemoDoc (Join-Path $script:DataDir 'DemoDoc.grist') -Force
-        Log "数据目录: $($script:DataDir)（已置 DemoDoc.grist）"
+        Log "数据目录: $($script:DataDir)（空目录，文档经 API 创建）"
     }
 
     Step '按壳环境启动服务（后台）' {
@@ -65,18 +68,17 @@ try {
         $env:GRIST_DATA_DIR = $script:DataDir
         $env:TYPEORM_DATABASE = (Join-Path $script:DataDir 'home.sqlite3')
         $env:GRIST_IN_SERVICE = 'true'
-        $env:GRIST_SINGLE_USER = '1'
         $env:GRIST_SERVE_SAME_ORIGIN = 'true'
         $env:GRIST_SANDBOX_FLAVOR = 'pyodide'
         $env:GRIST_PYODIDE_SKIP_DENO = '1'
         $env:GRIST_TELEMETRY_LEVEL = 'off'
+        $env:GRIST_PAGE_TITLE_SUFFIX = ' - 数据表格工作台'
+        $env:GRIST_HIDE_UI_ELEMENTS = 'supportGrist,billing,createSite,multiSite,multiAccounts,importFromAirtable,sendToDrive'
         $env:GRIST_HELP_CENTER = "http://127.0.0.1:$Port"
         $env:GRIST_CONTACT_SUPPORT_URL = "http://127.0.0.1:$Port"
         $env:GRIST_WEBINARS_URL = "http://127.0.0.1:$Port"
         $env:GRIST_HELP_US_IMPROVE_SURVEY_URL = "http://127.0.0.1:$Port"
         $env:GRIST_SUPPORT_EMAIL = 'support@localhost'
-        $env:GRIST_PAGE_TITLE_SUFFIX = ' - 数据表格工作台'
-        $env:GRIST_HIDE_UI_ELEMENTS = 'supportGrist,billing,createSite,multiSite,multiAccounts,importFromAirtable,sendToDrive'
         $env:NODE_PATH = '_build;_build\ext;_build\stubs;ext\node_modules'
         $nodeExe = Join-Path $AppDir 'node.exe'
         $entry = '_build\stubs\app\server\server.js'
@@ -100,38 +102,65 @@ try {
         Log '公式引擎在出货树内可用（19 包 + 自带函数测试全过）'
     }
 
+    Step 'REST 全链实测：免密登录 → 建文档 → 建表/公式 → 录数据 → 公式结果断言' {
+        $base = "http://127.0.0.1:$Port"
+        $script:Session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+        # /signin：MinimalLogin 自动建会话并跳回个人工作区首页
+        $r = Invoke-WebRequest -Uri "$base/signin" -WebSession $script:Session -TimeoutSec 30
+        Assert ($r.StatusCode -eq 200) "/signin 链返回 $($r.StatusCode)"
+        $orgs = Invoke-RestMethod -Uri "$base/api/orgs" -WebSession $script:Session -TimeoutSec 30
+        Assert ($orgs.Count -ge 1) '登录后 /api/orgs 为空（免密会话未生效）'
+        $orgId = $orgs[0].id
+        Log "个人组织 id: $orgId（$($orgs[0].name)）"
+        $wss = Invoke-RestMethod -Uri "$base/api/orgs/$orgId/workspaces" -WebSession $script:Session -TimeoutSec 30
+        Assert ($wss.Count -ge 1) '组织下没有工作区'
+        $wsId = $wss[0].id
+        $headers = @{ 'X-Requested-With' = 'XMLHttpRequest' }
+        $docId = Invoke-RestMethod -Uri "$base/api/workspaces/$wsId/docs" -Method Post -WebSession $script:Session `
+            -Headers $headers -ContentType 'application/json' -Body '{"name":"演示文档"}' -TimeoutSec 30
+        Assert (-not [string]::IsNullOrEmpty($docId)) '建文档未返回 docId'
+        $script:DocId = $docId
+        Log "文档已建: $docId"
+        $apply = @'
+[["AddTable","Orders",[{"id":"Product","label":"品名","type":"Text"},{"id":"Quantity","label":"数量","type":"Numeric"},{"id":"Price","label":"单价","type":"Numeric"},{"id":"Amount","label":"金额","type":"Numeric","isFormula":true,"formula":"$Quantity * $Price"}]],["BulkAddRecord","Orders",[null,null],{"Product":["苹果","香蕉"],"Quantity":[3,5],"Price":[2.5,4]}]]
+'@
+        $null = Invoke-RestMethod -Uri "$base/api/docs/$docId/apply" -Method Post -WebSession $script:Session `
+            -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($apply)) -TimeoutSec 60
+        $data = Invoke-RestMethod -Uri "$base/api/docs/$docId/tables/Orders/data" -WebSession $script:Session -TimeoutSec 30
+        $amounts = @($data.Amount)
+        Log "公式列 Amount 读回: $($amounts -join ', ')"
+        Assert ($amounts.Count -eq 2 -and [double]$amounts[0] -eq 7.5 -and [double]$amounts[1] -eq 20) '公式计算结果不对（期望 7.5 与 20）'
+        Log 'REST 全链通过：建表、录数据、公式 =数量*单价 计算正确'
+    }
+
     Step '页面断言：落地页/文档页中文与零原厂域名' {
         $base = "http://127.0.0.1:$Port"
         $landing = Invoke-WebRequest -Uri "$base/" -TimeoutSec 30
         $landing.Content | Out-File -FilePath (Join-Path $ArtifactDir 'landing-page.html') -Encoding UTF8
         Assert ($landing.Content -notmatch '(?i)getgrist') '落地页 HTML 含 getgrist'
-        $doc = Invoke-WebRequest -Uri "$base/doc/DemoDoc" -TimeoutSec 30
+        $doc = Invoke-WebRequest -Uri "$base/doc/$($script:DocId)" -WebSession $script:Session -TimeoutSec 30
         Assert ($doc.StatusCode -eq 200) "文档页返回 $($doc.StatusCode)"
         $doc.Content | Out-File -FilePath (Join-Path $ArtifactDir 'doc-page.html') -Encoding UTF8
         Assert ($doc.Content -match '数据表格工作台') '文档页 HTML 不含产品名（标题后缀未生效）'
         Assert ($doc.Content -notmatch '(?i)getgrist') '文档页 HTML 含 getgrist'
-        # 语言包端点：zh 语言包须能取到且含中文 UI 词条
-        $zh = Invoke-WebRequest -Uri "$base/locales/zh-Hans.client.json" -TimeoutSec 30 -SkipHttpErrorCheck
-        Log "zh 语言包端点状态: $($zh.StatusCode)"
         Log '页面断言通过'
     }
 
-    Step 'CDP 探针截图：首页 + 文档页（等客户端真正启动完成）' {
+    Step 'CDP 探针截图：首页（经 /signin 落地）+ 文档页' {
         $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
                   'C:\Program Files\Microsoft\Edge\Application\msedge.exe') |
                 Where-Object { Test-Path $_ } | Select-Object -First 1
         Assert ($null -ne $edge) '找不到 msedge.exe'
-        $probe = Join-Path $PSScriptRoot 'gr-cdp-probe.js'
-        Assert (Test-Path $probe) "探针脚本不存在: $probe"
+        Assert (Test-Path $Probe) "探针脚本不存在: $Probe"
         $nodeExe = Join-Path $AppDir 'node.exe'
         $base = "http://127.0.0.1:$Port"
         $shots = @(
-            @{ Name = 'home.png'; Url = "$base/" },
-            @{ Name = 'doc.png';  Url = "$base/doc/DemoDoc" }
+            @{ Name = 'home.png'; Url = "$base/signin"; Pre = '' },
+            @{ Name = 'doc.png';  Url = "$base/doc/$($script:DocId)"; Pre = "$base/signin" }
         )
         foreach ($s in $shots) {
             $out = Join-Path $ArtifactDir $s.Name
-            $probeLog = & $nodeExe $probe $edge $s.Url $out 150 2>&1 | Out-String
+            $probeLog = & $nodeExe $Probe $edge $s.Url $out 150 $s.Pre 2>&1 | Out-String
             $probeLog -split "`n" | ForEach-Object { if ($_.Trim()) { Log "probe: $($_.Trim())" } }
             Assert (Test-Path $out) "截图未生成: $($s.Name)"
             $len = (Get-Item $out).Length

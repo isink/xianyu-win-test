@@ -8,7 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const [edgeExe, url, outPng, waitSecArg] = process.argv.slice(2);
+const [edgeExe, url, outPng, waitSecArg, preUrl] = process.argv.slice(2);
 const WAIT_SEC = parseInt(waitSecArg || "150", 10);
 const PORT = 9223 + Math.floor(Math.random() * 200);
 
@@ -74,29 +74,39 @@ async function fetchJson(u) {
     await send("Page.enable");
     await send("Runtime.enable");
     await send("Network.enable");
+    const waitBoot = async (label) => {
+      const dl = Date.now() + WAIT_SEC * 1000;
+      let st = null;
+      while (Date.now() < dl) {
+        await sleep(5000);
+        try {
+          const r = await send("Runtime.evaluate", {
+            expression: `JSON.stringify({
+              title: document.title,
+              logoGone: !document.querySelector('#grist-logo-wrapper'),
+              text: (document.body && document.body.innerText || '').slice(0, 160).replace(/\\s+/g, ' ')
+            })`,
+            returnByValue: true,
+          });
+          st = JSON.parse(r.result.value);
+          console.log(`[state ${label}]`, JSON.stringify(st));
+          if (st.logoGone && st.text && st.text.length > 0) { return st; }
+        } catch (e) {
+          console.log("[eval err]", String(e).slice(0, 200));
+        }
+      }
+      return st;
+    };
+    if (preUrl) {
+      // 先过一趟免密登录（建会话并跳回首页），同一浏览器配置里再进目标页
+      console.log("=== PRE-NAV", preUrl);
+      await send("Page.navigate", { url: preUrl });
+      await waitBoot("pre");
+    }
     await send("Page.navigate", { url });
 
-    const deadline = Date.now() + WAIT_SEC * 1000;
-    let booted = false;
-    let lastState = null;
-    while (Date.now() < deadline) {
-      await sleep(5000);
-      try {
-        const r = await send("Runtime.evaluate", {
-          expression: `JSON.stringify({
-            title: document.title,
-            logoGone: !document.querySelector('#grist-logo-wrapper'),
-            text: (document.body && document.body.innerText || '').slice(0, 160).replace(/\\s+/g, ' ')
-          })`,
-          returnByValue: true,
-        });
-        lastState = JSON.parse(r.result.value);
-        console.log("[state]", JSON.stringify(lastState));
-        if (lastState.logoGone && lastState.text && lastState.text.length > 0) { booted = true; break; }
-      } catch (e) {
-        console.log("[eval err]", String(e).slice(0, 200));
-      }
-    }
+    const lastState = await waitBoot("main");
+    const booted = !!(lastState && lastState.logoGone && lastState.text && lastState.text.length > 0);
     console.log(booted ? "PROBE_BOOTED" : "PROBE_TIMEOUT", "lastState:", JSON.stringify(lastState));
 
     const shot = await send("Page.captureScreenshot", { format: "png" });
