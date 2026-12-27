@@ -282,12 +282,14 @@ try {
         $onb = Invoke-WebRequest -Uri "$base/onboarding" -WebSession $sess -TimeoutSec 30
         $tok = Get-FormToken $onb.Content 'onboarding'
         $h2 = @{ Referer = "$base/onboarding"; Origin = $base }
-        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
+        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
             'onboarding[_token]' = $tok
             'onboarding[company][companyName]' = '冒烟测试公司'
             'onboarding[company][companyCurrency]' = 'CNY'
             'onboarding[navigator][next]' = ''
         }
+        Log "建公司步返回状态: $($r.StatusCode)"
+        $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step1.html') -Encoding UTF8
         $tok = Get-FormToken $r.Content 'onboarding'
         $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
             'onboarding[_token]' = $tok
