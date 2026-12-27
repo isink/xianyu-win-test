@@ -1,0 +1,3975 @@
+diff --git a/config/packages/twig.php b/config/packages/twig.php
+index 68e06bd..6d6b18d 100644
+--- a/config/packages/twig.php
++++ b/config/packages/twig.php
+@@ -19,7 +19,7 @@ return App::config([
+         'strict_variables' => param('kernel.debug'),
+         'file_name_pattern' => '*.twig',
+         'globals' => [
+-            'feedback_form_url' => 'https://docs.google.com/forms/d/e/1FAIpQLSeJ5pJjGzLXaN_a2TjT4_rMYnl71hi7xYuLCopkhphg-VTfgg/viewform',
++            'feedback_form_url' => '',
+         ],
+         'form_themes' => [
+             '@SolidInvoiceNotification/Form/fields.html.twig',
+diff --git a/config/services.php b/config/services.php
+index 67661dd..d3aec11 100644
+--- a/config/services.php
++++ b/config/services.php
+@@ -53,7 +53,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
+     $parameters->set('env(SOLIDINVOICE_SENTRY_HTTP_CONNECT_TIMEOUT)', '2');
+     $parameters->set('env(SOLIDINVOICE_MAILER_DSN)', 'null://null');
+     $parameters->set('env(SOLIDINVOICE_LOG_LEVEL)', 'info');
+-    $parameters->set('env(SOLIDINVOICE_MAILER_SENDER)', 'SolidInvoice <no-reply@solidinvoice.co>');
++    $parameters->set('env(SOLIDINVOICE_MAILER_SENDER)', '报价单工作台 <no-reply@localhost>');
+     $parameters->set('env(SOLIDINVOICE_TRANSLATION_DSN)', '');
+     $parameters->set('env(SOLIDINVOICE_MESSENGER_DSN)', 'doctrine://default?queue_name=async');
+     $parameters->set('env(SOLIDINVOICE_PLATFORM)', null);
+@@ -67,7 +67,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
+     $parameters->set('env(SOLIDINVOICE_ENABLE_TELEMETRY)', '0'); // default OFF; '1' enables
+     $parameters->set('env(SOLIDINVOICE_INSTALL_TYPE)', '');       // '' → auto-detect (docker vs manual)
+     $parameters->set('env(SOLIDINVOICE_AFFILIATE_PROGRAM_ENABLED)', '1');
+-    $parameters->set('env(SOLIDINVOICE_AFFILIATE_SIGNUP_URL)', 'https://billing.solidinvoice.co/affiliates');
++    $parameters->set('env(SOLIDINVOICE_AFFILIATE_SIGNUP_URL)', '');
+     $parameters->set('env(SOLIDINVOICE_AFFILIATE_TERMS_URL)', '');
+     $parameters->set('env(SOLIDINVOICE_AFFILIATE_COMMISSION)', '20%');
+     $parameters->set('env(SOLIDINVOICE_AFFILIATE_YEARLY_EARNINGS)', '$93'); // 20% of Business at $39/month
+diff --git a/migrations/Version20000.php b/migrations/Version20000.php
+index e51cbe3..0528657 100644
+--- a/migrations/Version20000.php
++++ b/migrations/Version20000.php
+@@ -522,7 +522,7 @@ final class Version20000 extends AbstractMigration
+                 ['setting_key' => 'invoice/email_subject', 'setting_value' => 'New Invoice - #{id}', 'description' => 'To include the id of the invoice in the subject, add the placeholder {id} where you want the id', 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\TextType'],
+                 ['setting_key' => 'invoice/bcc_address', 'setting_value' => null, 'description' => 'Send BCC copy of invoice to this address', 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\EmailType'],
+                 ['setting_key' => 'email/from_name', 'setting_value' => 'SolidInvoice', 'description' => null, 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\TextType'],
+-                ['setting_key' => 'email/from_address', 'setting_value' => 'no-reply@solidinvoice.co', 'description' => null, 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\TextType'],
++                ['setting_key' => 'email/from_address', 'setting_value' => 'no-reply@localhost', 'description' => null, 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\TextType'],
+                 ['setting_key' => 'email/format', 'setting_value' => 'both', 'description' => 'In what format should emails be sent.', 'field_type' => 'SolidInvoice\SettingsBundle\Form\Type\MailFormatType'],
+                 ['setting_key' => 'sms/twilio/number', 'setting_value' => null, 'description' => null, 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\TextType'],
+                 ['setting_key' => 'sms/twilio/sid', 'setting_value' => null, 'description' => null, 'field_type' => 'Symfony\Component\Form\Extension\Core\Type\TextType'],
+diff --git a/migrations/Version30000_3.php b/migrations/Version30000_3.php
+index fe5b808..48c1110 100644
+--- a/migrations/Version30000_3.php
++++ b/migrations/Version30000_3.php
+@@ -71,7 +71,7 @@ final class Version30000_3 extends AbstractMigration
+             'app_config',
+             [
+                 'form_options' => $formOptions,
+-                'default_value' => 'no-reply@solidinvoice.co',
++                'default_value' => 'no-reply@localhost',
+             ],
+             [
+                 'setting_key' => 'email/from_address',
+diff --git a/router.php b/router.php
+new file mode 100644
+index 0000000..db1bc6d
+--- /dev/null
++++ b/router.php
+@@ -0,0 +1,11 @@
++<?php
++// Router for the PHP built-in web server: serve real static files from
++// public/ directly and hand everything else to the Symfony front controller.
++$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
++$file = __DIR__ . '/public' . $path;
++
++if ('/' !== $path && is_file($file)) {
++    return false;
++}
++
++require __DIR__ . '/public/index.php';
+diff --git a/src/AppRequirements.php b/src/AppRequirements.php
+index d2e7b06..3b680be 100644
+--- a/src/AppRequirements.php
++++ b/src/AppRequirements.php
+@@ -39,10 +39,10 @@ class AppRequirements extends SymfonyRequirements
+     ) {
+         $this->addRequirement(
+             PHP_VERSION_ID >= 80400,
+-            sprintf('PHP version must be at least %s (%s installed)', '8.4.0', PHP_VERSION),
++            sprintf('PHP 版本至少需要 %s（已安装 %s）', '8.4.0', PHP_VERSION),
+             sprintf(
+-                'You are running PHP version "<strong>%s</strong>", but SolidInvoice needs at least PHP "<strong>%s</strong>" to run.
+-            Before using SolidInvoice, upgrade your PHP installation, preferably to the latest version.',
++                '您正在运行的 PHP 版本是 "<strong>%s</strong>", but 报价单工作台 needs at least PHP "<strong>%s</strong>" to run.
++            使用报价单工作台之前，请升级您的 PHP 安装，最好升到最新版本。',
+                 PHP_VERSION,
+                 '8.4.0',
+             ),
+@@ -55,9 +55,9 @@ class AppRequirements extends SymfonyRequirements
+ 
+             $this->addRequirement(
+                 is_writable($dir),
+-                sprintf('The "%s" directory must be writable', $trimmedDir),
+-                sprintf('Make the "%s" directory writable by the web server user.', $trimmedDir),
+-                sprintf('Give write permissions to the "%s" directory', $trimmedDir)
++                sprintf('"%s" 目录必须可写', $trimmedDir),
++                sprintf('请让 Web 服务器用户对 "%s" 目录有写入权限。', $trimmedDir),
++                sprintf('给 "%s" 目录写入权限', $trimmedDir)
+             );
+         }
+ 
+@@ -65,20 +65,20 @@ class AppRequirements extends SymfonyRequirements
+ 
+         $this->addRequirement(
+             extension_loaded('openssl'),
+-            'openssl must be loaded',
+-            'Install and enable the <strong>Openssl</strong> extension.'
++            '必须加载 openssl',
++            '安装并启用 <strong>Openssl</strong> 扩展。'
+         );
+ 
+         $this->addRecommendation(
+             extension_loaded('mbstring'),
+-            'mbstring extension is required to generate PDF invoices and quotes',
+-            'Install the PHP mbstring extension'
++            '生成 PDF 账单和报价单需要 mbstring 扩展',
++            '安装 PHP mbstring 扩展'
+         );
+ 
+         $this->addRecommendation(
+             extension_loaded('gd'),
+-            'GD extension is required to generate PDF invoices and quotes',
+-            'Install the PHP GD extension'
++            '生成 PDF 账单和报价单需要 GD 扩展',
++            '安装 PHP GD 扩展'
+         );
+     }
+ 
+diff --git a/src/CoreBundle/Company/DefaultData.php b/src/CoreBundle/Company/DefaultData.php
+index e8f0389..f05a269 100644
+--- a/src/CoreBundle/Company/DefaultData.php
++++ b/src/CoreBundle/Company/DefaultData.php
+@@ -63,9 +63,9 @@ final readonly class DefaultData
+     private function createDefaultCustomFields(Company $company): void
+     {
+         $defaults = [
+-            ['additional_email', 'Additional Email', CustomFieldType::EMAIL, 0],
+-            ['phone', 'Phone', CustomFieldType::TEXT, 1],
+-            ['mobile', 'Mobile', CustomFieldType::TEXT, 2],
++            ['additional_email', '附加邮箱', CustomFieldType::EMAIL, 0],
++            ['phone', '电话', CustomFieldType::TEXT, 1],
++            ['mobile', '手机', CustomFieldType::TEXT, 2],
+         ];
+ 
+         foreach ($defaults as [$key, $label, $type, $position]) {
+@@ -110,7 +110,7 @@ final readonly class DefaultData
+     {
+         $paymentMethods = [
+             [
+-                'name' => 'Cash',
++                'name' => '现金',
+                 'gateway_name' => 'cash',
+                 'config' => [],
+                 'internal' => true,
+@@ -118,7 +118,7 @@ final readonly class DefaultData
+                 'factory' => 'offline',
+             ],
+             [
+-                'name' => 'Bank Transfer',
++                'name' => '银行转账',
+                 'gateway_name' => 'bank_transfer',
+                 'config' => [],
+                 'internal' => true,
+@@ -126,7 +126,7 @@ final readonly class DefaultData
+                 'factory' => 'offline',
+             ],
+             [
+-                'name' => 'Credit',
++                'name' => '赊账',
+                 'gateway_name' => 'credit',
+                 'config' => [],
+                 'internal' => true,
+diff --git a/src/CoreBundle/Enum/CustomFieldType.php b/src/CoreBundle/Enum/CustomFieldType.php
+index 125f290..c706d11 100644
+--- a/src/CoreBundle/Enum/CustomFieldType.php
++++ b/src/CoreBundle/Enum/CustomFieldType.php
+@@ -28,15 +28,15 @@ enum CustomFieldType: string
+     public function label(): string
+     {
+         return match ($this) {
+-            self::TEXT => 'Text',
+-            self::TEXTAREA => 'Long text',
+-            self::NUMBER => 'Number',
+-            self::DATE => 'Date',
+-            self::EMAIL => 'Email',
+-            self::URL => 'URL',
+-            self::CHECKBOX => 'Checkbox',
+-            self::SELECT => 'Single-select',
+-            self::MULTI_SELECT => 'Multi-select',
++            self::TEXT => '文本',
++            self::TEXTAREA => '长文本',
++            self::NUMBER => '数字',
++            self::DATE => '日期',
++            self::EMAIL => '邮箱',
++            self::URL => '网址',
++            self::CHECKBOX => '复选框',
++            self::SELECT => '单选',
++            self::MULTI_SELECT => '多选',
+         };
+     }
+ 
+diff --git a/src/CoreBundle/Resources/views/Company/create.html.twig b/src/CoreBundle/Resources/views/Company/create.html.twig
+index 08a120e..4940bf3 100644
+--- a/src/CoreBundle/Resources/views/Company/create.html.twig
++++ b/src/CoreBundle/Resources/views/Company/create.html.twig
+@@ -153,9 +153,6 @@
+                                 {{ ux_icon('tabler:help-circle', {width: 16, height: 16}) }}
+                                 {{ 'company.create.need_help'|trans }}
+                             </span>
+-                            <a href="https://solidinvoice.co/docs" target="_blank" class="link-primary text-decoration-none">
+-                                {{ 'company.create.view_docs'|trans }} {{ ux_icon('tabler:external-link', {width: 14, height: 14}) }}
+-                            </a>
+                         </div>
+                     </div>
+                 </div>
+diff --git a/src/CoreBundle/Resources/views/Layout/Email/components.html.twig b/src/CoreBundle/Resources/views/Layout/Email/components.html.twig
+index a3bc474..1aa5cb9 100644
+--- a/src/CoreBundle/Resources/views/Layout/Email/components.html.twig
++++ b/src/CoreBundle/Resources/views/Layout/Email/components.html.twig
+@@ -245,10 +245,8 @@
+                 <center>
+                     {# Same gate as the PDF footer: a stored hide_powered_by only counts while the plan includes custom branding. #}
+                     {% if show_powered_by and not (setting('system/general/hide_powered_by') is same as('1') and feature_enabled('custom_branding')) %}
+-                        {% set powered_by_url = 'https://solidinvoice.co/invoiced-with-solidinvoice?utm_source=email&utm_medium=product&utm_campaign=g02-powered-by&utm_content=' ~ (toggle('saas_enabled') ? 'cloud' : 'self-hosted') %}
+                         <p style="font-size: 14px; color: #626976; margin: 0; Margin: 0;">
+-                            {{ "powered_by"|trans({}, 'email') }} <a href="{{ powered_by_url }}" target="_blank" style="color: #206bc4; text-decoration: none;">{{ app_name }}</a>{% if app_version %} - {{ app_version }}{% endif %}
+-                            &middot; <a href="{{ powered_by_url }}" target="_blank" style="color: #206bc4; text-decoration: none;">{{ "powered_by_cta"|trans({}, 'email') }}</a>
++                            {{ "powered_by"|trans({}, 'email') }} {{ app_name }}{% if app_version %} - {{ app_version }}{% endif %}
+                         </p>
+                     {% endif %}
+ 
+diff --git a/src/CoreBundle/Resources/views/Layout/default.html.twig b/src/CoreBundle/Resources/views/Layout/default.html.twig
+index 1a1ab2d..48f6de8 100644
+--- a/src/CoreBundle/Resources/views/Layout/default.html.twig
++++ b/src/CoreBundle/Resources/views/Layout/default.html.twig
+@@ -32,16 +32,12 @@
+         {{ ux_icon('tabler:database-export', {width: 16, height: 16}) }}
+         {{ 'layout.data_export'|trans }}
+     </a>
+-    <a href="{{ feedback_form_url }}" class="dropdown-item" target="_blank" rel="noopener">
+-        {{ ux_icon('tabler:message-circle', {width: 16, height: 16}) }}
+-        {{ 'layout.feedback'|trans }}
+-    </a>
+     <div class="dropdown-divider"></div>
+     <twig:Ui:Security:LogoutLink />
+ {% endblock user_menu_items %}
+ 
+ {% block footer %}
+-    <small>{{ "powered_by"|trans }} <a href="https://solidinvoice.co">{{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}</a>{% if app_version %} - {{ app_version }}{% endif %} &middot; <a href="{{ feedback_form_url }}" target="_blank" rel="noopener">{{ 'layout.feedback'|trans }}</a>{% if affiliate_program().enabled %} &middot; <a href="{{ path('_profile_affiliate', {source: 'footer'}) }}" class="text-secondary">{{ 'affiliate.footer_link'|trans }}</a>{% endif %}</small>
++    <small>{{ "powered_by"|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}{% if app_version %} - {{ app_version }}{% endif %}</small>
+ {% endblock footer %}
+ 
+ {% block sidebar_brand %}
+diff --git a/src/CoreBundle/Resources/views/Layout/error.html.twig b/src/CoreBundle/Resources/views/Layout/error.html.twig
+index 45d835e..d7d263e 100644
+--- a/src/CoreBundle/Resources/views/Layout/error.html.twig
++++ b/src/CoreBundle/Resources/views/Layout/error.html.twig
+@@ -46,7 +46,7 @@
+             </div>
+ 
+             <div class="text-center text-muted mt-5">
+-                <small>{{ 'powered_by'|trans }} <a href="https://solidinvoice.co">{{ app_name }}</a>{% if app_version %} - {{ app_version }}{% endif %}</small>
++                <small>{{ 'powered_by'|trans }} {{ app_name }}{% if app_version %} - {{ app_version }}{% endif %}</small>
+             </div>
+ 
+         </div>
+diff --git a/src/CoreBundle/Resources/views/Layout/login.html.twig b/src/CoreBundle/Resources/views/Layout/login.html.twig
+index e0793a8..be9bed4 100644
+--- a/src/CoreBundle/Resources/views/Layout/login.html.twig
++++ b/src/CoreBundle/Resources/views/Layout/login.html.twig
+@@ -28,7 +28,7 @@
+             </div>
+ 
+             <div class="text-center text-muted mt-3">
+-                {{ "powered_by"|trans }} <a href="https://solidinvoice.co">{{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}</a>{% if app_version %} - {{ app_version }}{% endif %}
++                {{ "powered_by"|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}{% if app_version %} - {{ app_version }}{% endif %}
+             </div>
+         </div>
+     </div>
+diff --git a/src/CoreBundle/Search/MultiSearchService.php b/src/CoreBundle/Search/MultiSearchService.php
+index f56b521..3a1110a 100644
+--- a/src/CoreBundle/Search/MultiSearchService.php
++++ b/src/CoreBundle/Search/MultiSearchService.php
+@@ -99,7 +99,7 @@ final class MultiSearchService
+ 
+         try {
+             $multiSearchResult = $this->client->multiSearch($queries);
+-        } catch (CommunicationException | ApiException) {
++        } catch (CommunicationException | ApiException | \Psr\Http\Client\ClientExceptionInterface) {
+             return [];
+         }
+ 
+diff --git a/src/CoreBundle/SolidInvoiceCoreBundle.php b/src/CoreBundle/SolidInvoiceCoreBundle.php
+index c60e8ad..7032cb0 100644
+--- a/src/CoreBundle/SolidInvoiceCoreBundle.php
++++ b/src/CoreBundle/SolidInvoiceCoreBundle.php
+@@ -22,7 +22,7 @@ final class SolidInvoiceCoreBundle extends Bundle
+ {
+     public const string VERSION = '3.1.4';
+ 
+-    public const string APP_NAME = 'SolidInvoice';
++    public const string APP_NAME = '报价单工作台';
+ 
+     public const NAMESPACE = __NAMESPACE__;
+ 
+diff --git a/src/CoreBundle/Twig/Extension/GlobalExtension.php b/src/CoreBundle/Twig/Extension/GlobalExtension.php
+index 5cc861a..4f13a2c 100644
+--- a/src/CoreBundle/Twig/Extension/GlobalExtension.php
++++ b/src/CoreBundle/Twig/Extension/GlobalExtension.php
+@@ -42,7 +42,7 @@ use function implode;
+  */
+ class GlobalExtension extends AbstractExtension implements GlobalsInterface
+ {
+-    private const string DEFAULT_LOGO = 'png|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';
++    private const string DEFAULT_LOGO = 'png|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';
+ 
+     public function __construct(
+         private readonly Calculator $calculator,
+diff --git a/src/DataGridBundle/Resources/views/Components/DataGrid.html.twig b/src/DataGridBundle/Resources/views/Components/DataGrid.html.twig
+index 2b30acb..883a533 100644
+--- a/src/DataGridBundle/Resources/views/Components/DataGrid.html.twig
++++ b/src/DataGridBundle/Resources/views/Components/DataGrid.html.twig
+@@ -94,7 +94,7 @@
+                                 {% for child in form.children|filter(c => c.vars.name != '_token') %}
+                                     <div class="datagrid-filter-field">
+                                         <label class="datagrid-filter-label">
+-                                            {{ child.vars.name|replace({'_': ' '})|title }}
++                                            {{ child.vars.name|replace({'_': ' '})|title|trans }}
+                                         </label>
+                                         <div class="datagrid-filter-widget">
+                                             {# Check if this is an expanded choice (checkboxes/radios) #}
+@@ -104,7 +104,7 @@
+                                                     <div class="form-check">
+                                                         {{ form_widget(choice, {attr: {class: 'form-check-input'}}) }}
+                                                         <label class="form-check-label" for="{{ choice.vars.id }}">
+-                                                            {{ choice.vars.label }}
++                                                            {{ choice.vars.label|trans }}
+                                                         </label>
+                                                     </div>
+                                                 {% endfor %}
+diff --git a/src/InstallBundle/Doctrine/Drivers.php b/src/InstallBundle/Doctrine/Drivers.php
+index 1ee59e6..178d0bc 100644
+--- a/src/InstallBundle/Doctrine/Drivers.php
++++ b/src/InstallBundle/Doctrine/Drivers.php
+@@ -27,7 +27,7 @@ final class Drivers
+     private static array $driverMap = [
+         'mysql' => 'MySQL',
+         'pgsql' => 'PostgreSQL',
+-        'sqlite' => 'Embedded Database (SQLite)',
++        'sqlite' => '内嵌数据库（SQLite）',
+         // 'mssql' => 'SQL Server',  // Not Supported
+         // 'db2' => 'DB2',  // Not Supported
+         // 'oci8' => 'Oracle',  // Not Supported
+diff --git a/src/InstallBundle/Resources/views/Form/fields.html.twig b/src/InstallBundle/Resources/views/Form/fields.html.twig
+index 333291c..aee1206 100644
+--- a/src/InstallBundle/Resources/views/Form/fields.html.twig
++++ b/src/InstallBundle/Resources/views/Form/fields.html.twig
+@@ -71,25 +71,25 @@
+             </svg>
+         </div>
+         <div>
+-            <h4 class="alert-title">Review Your Installation Configuration</h4>
+-            <div class="text-muted">Please review the information below. Once you proceed, the installation will begin using these settings.</div>
++            <h4 class="alert-title">确认您的安装配置</h4>
++            <div class="text-muted">请核对下方信息。继续后，将使用这些设置开始安装。</div>
+         </div>
+     </div>
+ 
+     <div class="row g-4">
+-        {# Database Configuration Section #}
++        {# 数据库配置 Section #}
+         <div class="col-lg-6">
+             <div class="card">
+                 <div class="card-header">
+                     <h3 class="card-title">
+                         {{ ux_icon('tabler:database', {width: 20, height: 20}) }}
+-                        Database Configuration
++                        数据库配置
+                     </h3>
+                 </div>
+                 <div class="card-body">
+                     <div class="datagrid">
+                         <div class="datagrid-item">
+-                            <div>Driver</div>
++                            <div>驱动</div>
+                             <div class="datagrid-content">
+                                 <span class="badge bg-info-lt">{{ form.vars.data.databaseConfig.driver|upper }}</span>
+                             </div>
+@@ -97,7 +97,7 @@
+                         {% if form.vars.data.databaseConfig.driver != 'sqlite' %}
+                             {% if form.vars.data.databaseConfig.host %}
+                                 <div class="datagrid-item">
+-                                    <div>Host</div>
++                                    <div>主机</div>
+                                     <div class="datagrid-content">
+                                         <code>{{ form.vars.data.databaseConfig.host }}{% if form.vars.data.databaseConfig.port %}:{{ form.vars.data.databaseConfig.port }}{% endif %}</code>
+                                     </div>
+@@ -105,7 +105,7 @@
+                             {% endif %}
+                             {% if form.vars.data.databaseConfig.name %}
+                                 <div class="datagrid-item">
+-                                    <div>Database Name</div>
++                                    <div>数据库名</div>
+                                     <div class="datagrid-content">
+                                         <code>{{ form.vars.data.databaseConfig.name }}</code>
+                                     </div>
+@@ -113,7 +113,7 @@
+                             {% endif %}
+                             {% if form.vars.data.databaseConfig.user %}
+                                 <div class="datagrid-item">
+-                                    <div>Username</div>
++                                    <div>用户名</div>
+                                     <div class="datagrid-content">
+                                         <code>{{ form.vars.data.databaseConfig.user }}</code>
+                                     </div>
+@@ -121,7 +121,7 @@
+                             {% endif %}
+                             {% if form.vars.data.databaseConfig.password %}
+                                 <div class="datagrid-item">
+-                                    <div>Password</div>
++                                    <div>密码</div>
+                                     <div class="datagrid-content">
+                                         <span class="password-toggle-container">
+                                             <code class="password-masked" data-password="{{ form.vars.data.databaseConfig.password }}">••••••••</code>
+@@ -154,14 +154,14 @@
+                 <div class="card-header">
+                     <h3 class="card-title">
+                         {{ ux_icon('tabler:user', {width: 20, height: 20}) }}
+-                        Administrator Account
++                        管理员账户
+                     </h3>
+                 </div>
+                 <div class="card-body">
+                     <div class="datagrid">
+                         {% if form.vars.data.userAccount.firstName or form.vars.data.userAccount.lastName %}
+                             <div class="datagrid-item">
+-                                <div>Name</div>
++                                <div>姓名</div>
+                                 <div class="datagrid-content">
+                                     <strong>{{ form.vars.data.userAccount.firstName }} {{ form.vars.data.userAccount.lastName }}</strong>
+                                 </div>
+@@ -169,7 +169,7 @@
+                         {% endif %}
+                         {% if form.vars.data.userAccount.emailAddress %}
+                             <div class="datagrid-item">
+-                                <div>Email Address</div>
++                                <div>邮箱地址</div>
+                                 <div class="datagrid-content">
+                                     <code>{{ form.vars.data.userAccount.emailAddress }}</code>
+                                 </div>
+@@ -177,7 +177,7 @@
+                         {% endif %}
+                         {% if form.vars.data.userAccount.locale %}
+                             <div class="datagrid-item">
+-                                <div>Language</div>
++                                <div>语言</div>
+                                 <div class="datagrid-content">
+                                     <code>{{ form.vars.data.userAccount.locale|upper }}</code>
+                                 </div>
+@@ -185,7 +185,7 @@
+                         {% endif %}
+                         {% if form.vars.data.userAccount.password %}
+                             <div class="datagrid-item">
+-                                <div>Password</div>
++                                <div>密码</div>
+                                 <div class="datagrid-content">
+                                     <span class="password-toggle-container">
+                                         <code class="password-masked" data-password="{{ form.vars.data.userAccount.password }}">••••••••</code>
+@@ -207,12 +207,12 @@
+                             </div>
+                         {% endif %}
+                         <div class="datagrid-item">
+-                            <div>Usage statistics</div>
++                            <div>使用统计</div>
+                             <div class="datagrid-content">
+                                 {% if form.vars.data.telemetryEnabled %}
+-                                    <span class="badge bg-success-lt">Enabled</span>
++                                    <span class="badge bg-success-lt">已启用</span>
+                                 {% else %}
+-                                    <span class="badge bg-secondary-lt">Disabled</span>
++                                    <span class="badge bg-secondary-lt">已禁用</span>
+                                 {% endif %}
+                             </div>
+                         </div>
+@@ -257,8 +257,8 @@
+             </svg>
+         </div>
+         <div>
+-            <h4 class="alert-title">Choose your database connection</h4>
+-            <div class="text-muted">If you are unsure which database to use, we recommend <strong>SQLite</strong> for most users. It requires no additional setup or configuration and works perfectly for small to medium-sized businesses.</div>
++            <h4 class="alert-title">选择您的数据库连接</h4>
++            <div class="text-muted">如果不确定用哪个数据库，我们向大多数用户推荐 <strong>SQLite</strong>。它无需额外安装或配置，对中小型业务完全够用。</div>
+         </div>
+     </div>
+ 
+diff --git a/src/InstallBundle/Resources/views/Steps/default.html.twig b/src/InstallBundle/Resources/views/Steps/default.html.twig
+index 018fc65..7cd8554 100644
+--- a/src/InstallBundle/Resources/views/Steps/default.html.twig
++++ b/src/InstallBundle/Resources/views/Steps/default.html.twig
+@@ -31,7 +31,7 @@
+                                     </span>
+ 
+                         <div class="d-flex flex-column{{ step.is_current_step and not form.vars.valid ? ' text-danger' }}"{{ step.is_current_step ? ' id="current_step_text"' }}>
+-                            <strong>{{ step.name|u.replace('_', ' ').title(allWords: true) }}</strong>
++                            <strong>{{ step.name|u.replace('_', ' ').title(allWords: true)|trans }}</strong>
+                             {# <small class="text-muted">Review and submit</small> #}
+                             {# {% if step.name == 'start' %}
+                                             <strong>Personal Information</strong>
+diff --git a/src/InstallBundle/Resources/views/Steps/install.html.twig b/src/InstallBundle/Resources/views/Steps/install.html.twig
+index 9d3b0a2..f2db99e 100644
+--- a/src/InstallBundle/Resources/views/Steps/install.html.twig
++++ b/src/InstallBundle/Resources/views/Steps/install.html.twig
+@@ -18,7 +18,7 @@
+                             </div>
+                             <div class="flex-grow-1 overflow-hidden">
+                                 <div class="d-flex align-items-center justify-content-between">
+-                                    <h5 class="card-title mb-0">{{ step.label }}</h5>
++                                    <h5 class="card-title mb-0">{{ step.label|trans }}</h5>
+                                     <div class="d-flex gap-2">
+                                         <button type="button"
+                                                 class="btn btn-sm btn-danger d-none"
+@@ -68,7 +68,7 @@
+             nextBtn.innerHTML = originalBtnText;
+             nextBtn.disabled = false;
+ 
+-            document.querySelector('#install-title').textContent = 'Installation Complete';
++            document.querySelector('#install-title').textContent = '安装完成';
+ 
+             progressBar.style.width = '100%';
+             progressBar.setAttribute('aria-valuenow', '100');
+diff --git a/src/InstallBundle/Resources/views/Steps/system_requirements.html.twig b/src/InstallBundle/Resources/views/Steps/system_requirements.html.twig
+index 16168f5..62fea12 100644
+--- a/src/InstallBundle/Resources/views/Steps/system_requirements.html.twig
++++ b/src/InstallBundle/Resources/views/Steps/system_requirements.html.twig
+@@ -65,7 +65,7 @@
+                             {% endif %}
+                         </span>
+                         <div class="d-flex flex-column">
+-                            <strong>{{ step.name|u.replace('_', ' ').title(allWords: true) }}</strong>
++                            <strong>{{ step.name|u.replace('_', ' ').title(allWords: true)|trans }}</strong>
+                         </div>
+                     </div>
+                 {% endfor %}
+diff --git a/src/InvoiceBundle/Resources/views/Pdf/invoice.html.twig b/src/InvoiceBundle/Resources/views/Pdf/invoice.html.twig
+index c4770c1..758b800 100644
+--- a/src/InvoiceBundle/Resources/views/Pdf/invoice.html.twig
++++ b/src/InvoiceBundle/Resources/views/Pdf/invoice.html.twig
+@@ -41,7 +41,7 @@
+ <htmlpagefooter name="footer">
+     <table width="100%" style="font-size: 8pt; color: #64748b;">
+         <tr>
+-            <td style="border-top: 1px solid #e2e8f0; padding-top: 8px;">{% if setting('system/general/hide_powered_by') is not same as ('1') %}<a href="https://solidinvoice.co/invoiced-with-solidinvoice?utm_source=pdf&amp;utm_medium=product&amp;utm_campaign=g02-powered-by&amp;utm_content={{ toggle('saas_enabled') ? 'cloud' : 'self-hosted' }}" style="color: #64748b; text-decoration: none;">{{ 'powered_by'|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}</a>{% endif %}</td>
++            <td style="border-top: 1px solid #e2e8f0; padding-top: 8px;">{% if setting('system/general/hide_powered_by') is not same as ('1') %}{{ 'powered_by'|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}{% endif %}</td>
+             <td style="border-top: 1px solid #e2e8f0; padding-top: 8px; text-align: right;">{{ 'pdf.page'|trans }} {PAGENO} {{ 'pdf.of'|trans }} {nb}</td>
+         </tr>
+     </table>
+diff --git a/src/InvoiceBundle/Resources/views/Templates/_pdf_base.html.twig b/src/InvoiceBundle/Resources/views/Templates/_pdf_base.html.twig
+index 5e8a10e..1dc7e4c 100644
+--- a/src/InvoiceBundle/Resources/views/Templates/_pdf_base.html.twig
++++ b/src/InvoiceBundle/Resources/views/Templates/_pdf_base.html.twig
+@@ -41,7 +41,7 @@
+ <htmlpagefooter name="footer">
+     <table width="100%" style="font-size: 8pt; color: #64748b;">
+         <tr>
+-            <td style="border-top: 1px solid #e2e8f0; padding-top: 8px;">{% if not hide_powered_by %}<a href="https://solidinvoice.co/invoiced-with-solidinvoice?utm_source=pdf&amp;utm_medium=product&amp;utm_campaign=g02-powered-by&amp;utm_content={{ toggle('saas_enabled') ? 'cloud' : 'self-hosted' }}" style="color: #64748b; text-decoration: none;">{{ 'powered_by'|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}</a>{% endif %}</td>
++            <td style="border-top: 1px solid #e2e8f0; padding-top: 8px;">{% if not hide_powered_by %}{{ 'powered_by'|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}{% endif %}</td>
+             <td style="border-top: 1px solid #e2e8f0; padding-top: 8px; text-align: right;">{{ 'pdf.page'|trans }} {PAGENO} {{ 'pdf.of'|trans }} {nb}</td>
+         </tr>
+     </table>
+diff --git a/src/InvoiceBundle/Resources/views/external_invoice_view.html.twig b/src/InvoiceBundle/Resources/views/external_invoice_view.html.twig
+index 18f7ee6..8c2ad65 100644
+--- a/src/InvoiceBundle/Resources/views/external_invoice_view.html.twig
++++ b/src/InvoiceBundle/Resources/views/external_invoice_view.html.twig
+@@ -318,11 +318,6 @@
+                                             {{ 'invoice.external.footer.description'|trans }}
+                                         </div>
+                                     </div>
+-                                    <div class="col-md-6 text-center text-md-end">
+-                                        <a href="https://solidinvoice.co/invoiced-with-solidinvoice?utm_source=invoice&amp;utm_medium=product&amp;utm_campaign=g02-powered-by&amp;utm_content={{ toggle('saas_enabled') ? 'cloud' : 'self-hosted' }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+-                                            {{ 'invoice.external.footer.cta'|trans }}
+-                                        </a>
+-                                    </div>
+                                 </div>
+                             </div>
+                         </div>
+diff --git a/src/MailerBundle/Config/ConfigProvider.php b/src/MailerBundle/Config/ConfigProvider.php
+index f14e816..3d07c03 100644
+--- a/src/MailerBundle/Config/ConfigProvider.php
++++ b/src/MailerBundle/Config/ConfigProvider.php
+@@ -29,7 +29,7 @@ final class ConfigProvider implements ProviderInterface
+         return [
+             new Config(
+                 'email/from_address',
+-                'no-reply@solidinvoice.co',
++                'no-reply@localhost',
+                 null,
+                 EmailType::class,
+                 ['trial_restricted' => true]
+diff --git a/src/QuoteBundle/Resources/views/Pdf/quote.html.twig b/src/QuoteBundle/Resources/views/Pdf/quote.html.twig
+index bacb887..96e3438 100644
+--- a/src/QuoteBundle/Resources/views/Pdf/quote.html.twig
++++ b/src/QuoteBundle/Resources/views/Pdf/quote.html.twig
+@@ -40,7 +40,7 @@
+ <htmlpagefooter name="footer">
+     <table width="100%" style="font-size: 8pt; color: #64748b;">
+         <tr>
+-            <td style="border-top: 1px solid #e2e8f0; padding-top: 8px;">{% if setting('system/general/hide_powered_by') is not same as ('1') %}<a href="https://solidinvoice.co/invoiced-with-solidinvoice?utm_source=pdf&amp;utm_medium=product&amp;utm_campaign=g02-powered-by&amp;utm_content={{ toggle('saas_enabled') ? 'cloud' : 'self-hosted' }}" style="color: #64748b; text-decoration: none;">{{ 'powered_by'|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}</a>{% endif %}</td>
++            <td style="border-top: 1px solid #e2e8f0; padding-top: 8px;">{% if setting('system/general/hide_powered_by') is not same as ('1') %}{{ 'powered_by'|trans }} {{ constant('SolidInvoice\\CoreBundle\\SolidInvoiceCoreBundle::APP_NAME') }}{% endif %}</td>
+             <td style="border-top: 1px solid #e2e8f0; padding-top: 8px; text-align: right;">{{ 'pdf.page'|trans }} {PAGENO} {{ 'pdf.of'|trans }} {nb}</td>
+         </tr>
+     </table>
+diff --git a/src/TaxBundle/DataGrid/TaxGrid.php b/src/TaxBundle/DataGrid/TaxGrid.php
+index 69da9ac..d948f52 100644
+--- a/src/TaxBundle/DataGrid/TaxGrid.php
++++ b/src/TaxBundle/DataGrid/TaxGrid.php
+@@ -61,8 +61,8 @@ final class TaxGrid extends Grid
+                 ->icon('trash')
+                 ->color('danger')
+                 ->confirmMessage(<<<MSG
+-Are you sure you want to delete the selected tax rates?\n
+-Note, deleting a tax rate will remove it from all invoices and quotes that are using it and affect the totals.
++确定要删除所选税率吗？\n
++注意，删除税率会把它从所有正在使用它的账单和报价单中移除，并影响总计。
+ MSG)
+                 ->action(static function (TaxRepository $repository, array $selectedItems): void {
+                     $repository->deleteTaxRates($selectedItems);
+diff --git a/src/UserBundle/DataGrid/UserGrid.php b/src/UserBundle/DataGrid/UserGrid.php
+index 8bea7a2..3a7d1fe 100644
+--- a/src/UserBundle/DataGrid/UserGrid.php
++++ b/src/UserBundle/DataGrid/UserGrid.php
+@@ -40,7 +40,7 @@ final class UserGrid extends Grid
+             StringColumn::new('email')
+                 ->label('Email Address'),
+             StringColumn::new('mobile')
+-                ->label('Mobile')
++                ->label('手机')
+                 ->formatValue(fn ($value) => $value ?: '—'),
+             RelativeDateColumn::new('created')
+                 ->label('Joined'),
+diff --git a/src/UserBundle/Resources/views/Components/ApiTokenHistoryModal.html.twig b/src/UserBundle/Resources/views/Components/ApiTokenHistoryModal.html.twig
+index 07ee9dd..65a4380 100644
+--- a/src/UserBundle/Resources/views/Components/ApiTokenHistoryModal.html.twig
++++ b/src/UserBundle/Resources/views/Components/ApiTokenHistoryModal.html.twig
+@@ -44,7 +44,7 @@
+                     <div class="modal-body">
+                         <div class="text-center py-5">
+                             <div class="spinner-border" role="status">
+-                                <span class="visually-hidden">Loading...</span>
++                                <span class="visually-hidden">加载中……</span>
+                             </div>
+                         </div>
+                     </div>
+diff --git a/translations/email.zh_CN.yml b/translations/email.zh_CN.yml
+new file mode 100644
+index 0000000..3ad3466
+--- /dev/null
++++ b/translations/email.zh_CN.yml
+@@ -0,0 +1,350 @@
++client:
++  create:
++    contacts:
++      heading: 联系人
++      name: 姓名
++    details:
++      email: 邮箱
++      id: ID
++      name: 客户名称
++      vat_number: VAT 编号
++      website: 网站
++    heading: 已创建新客户。
++    message: 已添加新客户。
++    subject: 已创建新客户
++    view_client: 查看客户
++email:
++  confirmation:
++    alternative: 如果上方按钮不起作用，把此链接复制粘贴到您的浏览器：
++    button: 确认邮箱地址
++    message: 请点击下方按钮确认您的邮箱地址。这有助于确保您账户的安全。
++    security: 如果您没有创建账户，可以安全地忽略此邮件。
++    title: 请确认您的邮箱地址
++invitation:
++  accept: 接受邀请
++  alternative: 如果上方按钮不起作用，把此链接复制粘贴到您的浏览器：
++  company: 公司
++  email: 您的邮箱
++  info: 如果您没有在等这份邀请，可以安全地忽略此邮件。
++  instructions: 点击下方按钮设置您的密码并加入团队。
++  message: 您已被邀请加入报价单工作台上的 %company%。
++  reminder:
++    expires: 过期时间
++    info: 如果您不想再加入，可以安全地忽略此邮件，邀请会自动过期。
++    instructions: 点击下方按钮，在邀请过期前接受它。
++    message: 您加入报价单工作台上 %company% 的邀请将在 2 天后过期。
++    title: 您加入 %company% 的邀请即将过期
++  title: 邀请您加入 %company%
++invoice:
++  amount_payable: 应付金额
++  balance: 到期余额
++  created: 创建时间
++  discount: 折扣
++  due: 到期日
++  info: 您收到了一张来自 %company% 的账单，生成于 %created%
++  line_tax: 明细税费
++  notification_overdue:
++    alert: 账单标记为已逾期
++    client: 客户
++    due_date: 到期日
++    heading: 账单逾期提醒
++    invoice_number: 账单编号
++    message: 一张账单已自动标记为逾期，因为到期日已过且未全额付款。
++    outstanding_balance: 未结余额
++    status: 状态
++    view_invoice: 查看账单详情
++  number: '账单 #'
++  overdue:
++    action_required: 请尽快采取行动结清此账单。
++    alert: 账单付款逾期
++    amount_due: 总金额
++    contact_info: 如果您有任何问题，或认为此通知发送有误，请立即联系我们。
++    due_date: 原到期日
++    heading: 付款逾期通知
++    invoice_number: 账单编号
++    message: 此账单现已逾期。请尽快安排付款，以避免滞纳金或服务中断。
++    outstanding_balance: 未结余额
++    view_and_pay: 查看账单并付款
++  pay_now: 立即付款
++  payment_method: 付款（%method%）
++  status:
++    subject: 账单状态变更
++  status_change:
++    client: 客户
++    heading: 一张账单的状态已变更
++    id: 账单
++    message: 一张账单的状态已更新。
++    new_status: 新状态
++    old_status: 原状态
++    status: 状态
++    view_invoice: 查看账单
++  subtotal: 小计
++  tax: 税费
++  terms: 条款与条件
++  title: 账单 %id%
++  total: 总计
++  view:
++    online: 在线查看：%url%
++  withholding: 预扣
++notification:
++  preferences: 通知偏好
++  settings:
++    info: 您可以更新您的通知设置
++    link: 点这里
++onboarding:
++  add_first_client:
++    cta: 添加您的第一个客户
++    eyebrow: 第 1 步 · 您的第一个客户
++    heading: 没有客户，就没有账单。我们来解决这个问题。
++    lede: 您的客户列表是一切的起点。添加一个客户，您就可以立即创建报价单、账单，并跟踪他们欠您的每一笔款项——全在一处。
++    mock:
++      client1:
++        name: 示例设计工作室
++        sub: hello@example.co · 3 张账单
++      client2:
++        name: 示例贸易公司
++        sub: billing@example.com · 1 张账单
++      empty:
++        name: 您的下一个客户出现在这里
++        sub: 姓名、邮箱和账单地址
++      header: 您的客户
++      url: 报价单工作台/客户
++    needs:
++      1: 客户名或公司名
++      2: 用于账单的邮箱地址
++      3: 结算货币
++    needs_heading: 您需要准备的
++    needs_intro: 三个字段即可开始。其余的可以以后再填。
++    subject: 添加您的第一个客户——60 秒开始
++  customize_logo:
++    after_brand: 您的工作室
++    after_label: 之后
++    before_label: 之前
++    cta: 为您的账单加上品牌
++    eyebrow: 第 5 步 · 打造您的专属
++    heading: 您的标志。您的品牌。您的账单。
++    lede: 客户在读任何一个明细行之前，先判断专业度。一张带品牌的账单——您的标志、您的名字——表明您在经营一门正经生意。
++    ps: 在付费套餐中，您可以在设置里禁用报价单工作台品牌——您的客户只会看到您的名字。
++    step:
++      1:
++        desc: PNG、SVG 或 JPG。出现在您发送的每张账单和报价单上。
++        title: 上传您的标志
++      2:
++        desc: 自定义账单落入客户收件箱时他们看到的名字。
++        title: 设置您的发件人名称
++    steps_heading: 两件要自定义的事
++    subject: 把您的品牌放在账单上
++  feedback:
++    cta: 分享您的反馈
++    eyebrow: 一个小问题
++    heading: 报价单工作台用得怎么样？
++    lede: 您已经用了一段时间报价单工作台。我们很想听听哪些好用、哪些碍事、哪些还缺。
++    note: 大约需要 5 分钟。每个问题都是可选的，表单匿名。
++    ps: 表单随时可从用户菜单中的“分享反馈”一键到达。
++    subject: 报价单工作台用得怎么样？
++  footer:
++    reason: 您收到此邮件，是因为您注册了报价单工作台。
++    tagline: 为自由职业者和小企业开单。
++  recurring_billing:
++    after:
++      1: 按您的计划自动发送账单
++      2: 仪表盘显示每一笔未结金额
++      3: 提醒代您自动发送
++    after_heading: 使用报价单工作台
++    before:
++      1: 每个结算周期手动开单
++      2: 在电子表格里跟踪谁欠什么
++      3: 自己追讨迟付款
++    before_heading: 没有周期结算时
++    compare_heading: 别再手动做这些了
++    cta: 设置周期结算
++    eyebrow: 第 4 步 · 周期结算
++    heading: 您最好的客户每月都向您付款。让它自动化。
++    how:
++      1: 创建一张账单并标记为周期性——设置频率和开始日期。
++      2: 报价单工作台按计划自动发送。您的客户收到并付款。
++      3: 启用提醒，逾期的账单会自动跟进——无需催款。
++    how_heading: 运作方式
++    lede: 创建一次账单，报价单工作台就按您的计划自动发送。设置付款提醒，逾期的账单会自动跟进——您不用动一根手指。
++    ps: 哪怕只有一个周期客户，这也值得做——您每月能省下几个小时。
++    subject: 设置一次，每月收款
++  send_first_invoice:
++    cta: 创建您的第一张账单
++    eyebrow: 第 2 步 · 您的第一张账单
++    heading: 是时候发送您的第一张账单了。
++    included_body: 明细行、税费、折扣、周期计划和到期日——内置。下一步添加付款方式，您的客户也会看到“立即付款”按钮。
++    included_heading: 每张账单都包含，无需额外配置
++    lede: 发送一张专业账单用不了五分钟。选好客户，添加明细行，设置到期日——报价单工作台处理格式、投递和跟踪。
++    mock:
++      billed_to: 账单对象
++      client_email: hello@example.co
++      client_name: 示例设计工作室
++      col_amount: 金额
++      col_desc: 描述
++      col_qty: 数量
++      col_rate: 单价
++      due: 到期
++      due_date: 2026 年 5 月 8 日
++      due_terms: 14 天内付款
++      item1: 品牌形象 · 摸索阶段
++      item2: 标志设计与修改
++      label: 账单
++      status_sent: 已发送
++      total_due: 应付总额
++    ps: 小贴士：发送前连接付款方式，您的客户会看到“立即付款”按钮。在线账单的回款速度快得多。
++    subject: 您的第一张账单只差一次点击
++  signature:
++    greeting: 里面见，
++    team: —— 报价单工作台团队
++  trial_about_to_end:
++    body_intro: 订阅大约需要 30 秒。您的工作区会从离开的地方准确接续——什么都不归档，什么都不隐藏。
++    cta:
++      upgrade: 订阅并继续
++    days_label: 剩余天数
++    eyebrow: 提醒 · 试用即将结束
++    fine_print: 对结算或预期有疑问？回复此邮件——我们每一封都读。
++    heading: 您的试用明天结束。|您的试用将在 %days% 天后结束。
++    if_not:
++      1: 您的账户会被锁定——无法登录或访问任何数据。
++      2: 待处理的账单不会被投递。周期结算暂停。
++      3: 客户仍可通过其直接付款链接支付现有账单。
++      4: 随时重新激活——订阅后一切立即恢复。
++    if_not_heading: 试用结束时会发生什么
++    lede: 试用结束时，您的账户会被锁定。您的数据安全无恙——客户、账单、付款历史——但在订阅之前，您无法访问或发送任何东西。
++    ps: 结账时使用代码 <b>%coupon_code%</b>，前三个月享受 %percent%% 折扣。优惠随试用一起到期。
++    subject: 您的试用明天结束|您的试用将在 %days% 天后结束
++    trial_ends: '试用结束 <b style="color: #475569;">%date%</b>'
++    usage:
++      clients: 已添加客户
++      collected: 已收款
++      invoices: 已发送账单
++    usage_heading: 您的工作区现状
++  turn_invoices_into_payments:
++    callout:
++      sub: 付款方便时，客户才会付款。让它方便起来。
++      title: 带在线付款选项的账单，回款速度明显快于只能银行转账的账单
++    cta: 连接付款方式
++    eyebrow: 第 3 步 · 在线付款
++    heading: 账单不会自己付款。
++    how:
++      1: 前往设置 → 付款方式，连接 Stripe 或 PayPal（30 秒）。
++      2: 您发送的每张账单都会自动包含“立即付款”按钮。
++      3: '您的客户付款。您立即收到通知。账单状态翻转为<b style="color: #2e963a;">已付款</b>。'
++    how_heading: 运作方式
++    lede: 连接一次 Stripe 或 PayPal，您发送的每张账单都会带上“立即付款”按钮。您的客户可在任何设备上几秒内付款——付款通过的瞬间您就会收到通知。
++    method:
++      bank: 银行
++      cards: 银行卡
++      eu_bank: 欧盟银行
++      wallet: 钱包
++    ps: 报价单工作台在您的支付服务商之上不加收任何费用。您只需支付 Stripe 或 PayPal 收取的费用。
++    subject: 让您的客户一键付款
++  upgrade_offer:
++    coupon_desc: 前三个月 %percent%% 折扣。在结账时输入此代码。
++    coupon_heading: 您的折扣码
++    cta: 立即订阅
++    eyebrow: 最后机会
++    feature:
++      1: 不限量客户和账单
++      2: 任意计划的周期结算
++      3: 自动付款提醒
++      4: 通过您自己的 Stripe 或 PayPal 账户在线付款
++      5: 一个账户多个团队成员
++      6: 备份、更新，以及从您的账单中移除报价单工作台品牌
++    fine_print: 随时取消。无意外费用。订阅后您的数据立即恢复。
++    heading: 试用结束前的最后一件事。
++    lede: 试用结束时，您的账户会被锁定。在此之前——这是一个让订阅变得容易决定的优惠。
++    per: / 月
++    ps: 试用结束时您的账户会被锁定。在此之前订阅，保持发送不中断。
++    subject: 您的专属优惠随试用一起到期
++  welcome:
++    closing: 从第一步开始：添加一个客户。其余的一切都从那里构建。
++    cta: 打开您的仪表盘
++    eyebrow: 您的试用刚刚开始
++    feature:
++      clients:
++        desc: 基础。姓名、邮箱、货币——六十秒搞定。
++        title: 添加您的第一个客户
++      dashboard:
++        desc: 设置周期结算和自动提醒。每月收款，不用动一根手指。
++        title: 自动化周期性工作
++      invoices:
++        desc: 明细行、税费、折扣和到期日——全部内置。
++        title: 发送一张专业账单
++      payments:
++        desc: Stripe 或 PayPal——客户两次点击付款，您立即收到通知。
++        title: 连接在线付款
++    heading: 很高兴有您，%name%。
++    intro: 这是我们将一起完成的内容：
++    lede: 您的试用已生效。在接下来的几封邮件里，我们会一步步带您把第一张账单收回款——从现在开始。
++    ps: 有问题？直接回复——真人会答复。
++    subject: 欢迎来到报价单工作台——让我们帮您收款
++payment:
++  capture:
++    subject: 一笔付款已完成
++  description: 一笔新付款已完成
++  details:
++    amount: 金额
++    client: 客户
++    currency: 货币
++    date: 日期
++    invoice: 账单
++    method: 付款方式
++    status: 状态
++  notification:
++    message: 已收到一笔付款。
++  view_invoice: 查看账单
++powered_by: 技术支持
++powered_by_cta: 免费发送您自己的账单
++quote:
++  amount_payable: 应付金额
++  created: 创建时间
++  discount: 折扣
++  expires: 过期时间
++  info: 您收到了一张来自 %company% 的报价单，生成于 %created%
++  number: '报价单 #'
++  status:
++    subject: 报价单状态变更
++  status_change:
++    client: 客户
++    heading: 一张报价单的状态已变更
++    id: 报价单
++    message: 一张报价单的状态已更新。
++    new_status: 新状态
++    old_status: 原状态
++    status: 状态
++    view_quote: 查看报价单
++  subtotal: 小计
++  tax: 税费
++  terms: 条款与条件
++  title: 报价单 %id%
++  total: 总计
++  view: 查看报价单
++  withholding: 预扣
++reset_password:
++  alternative: 如果上方按钮不起作用，把此链接复制粘贴到您的浏览器：
++  button_text: 重置密码
++  expires: 此链接将于 %resetTimestamp% 过期。
++  message_html: '已为用户 <strong>%username%</strong> 请求重置密码。
++
++
++    如果您没有请求重置密码，可以安全地忽略此消息。
++
++
++    如需重置密码，请点击下方链接
++
++    '
++  message_text: '已为用户 %username% 请求重置密码。
++
++
++    如果您没有请求重置密码，可以安全地忽略此消息。
++
++
++    如需重置密码，请把下方链接复制粘贴到您的浏览器
++
++
++    %confirmationUrl%
++
++    '
++  security: 如果您没有请求重置密码，可以安全地忽略此邮件。您的密码不会被更改。
++  subject: 为 %username% 重置密码
+diff --git a/translations/messages.zh_CN.php b/translations/messages.zh_CN.php
+new file mode 100644
+index 0000000..220db6f
+--- /dev/null
++++ b/translations/messages.zh_CN.php
+@@ -0,0 +1,242 @@
++<?php
++
++// 自然语言键的 zh_CN 翻译：Platform 组件（vendor/solidworx/platform）、DataGrid/表单默认标签、
++// 安装向导步骤名等经翻译器以英文原文为键查表，统一在此承接；键含长句无法用 YAML 简单键表示，故用 PHP 目录表。
++return [
++    '%count% codes remaining' => '还剩 %count% 个代码',
++    '2-step verification' => '两步验证',
++    'A workspace keeps your data separate from everyone else\'s. You can invite people to it later.' => '公司让您的数据与他人分开。您可以之后再邀请他人加入。',
++    'Account' => '账户',
++    'Add a second step to your sign-in' => '为您的登录增加第二步',
++    'Add a second step to your sign-in, so a password on its own is not enough' => '为您的登录增加第二步，让光有密码还不够',
++    'Ask an administrator to add you to one.' => '请管理员把您加入一个公司。',
++    'Authenticator app' => '验证器应用',
++    'Back' => '返回',
++    'Backup codes' => '备用代码',
++    'Billing' => '结算',
++    'Cancel' => '取消',
++    'Cannot scan it? Enter the key by hand' => '无法扫描？手动输入密钥',
++    'Change' => '更改',
++    'Change password' => '修改密码',
++    'Change the password you sign in with' => '更改您登录用的密码',
++    'Choose a plan' => '选择套餐',
++    'Close' => '关闭',
++    'Codes are sent to %email%' => '代码发送到 %email%',
++    'Codes come from the app you paired with this account' => '代码来自您与此账户配对的应用',
++    'Configure' => '配置',
++    'Confirm it works' => '确认可用',
++    'Confirm my email address' => '确认我的邮箱地址',
++    'Copy' => '复制',
++    'Create a workspace' => '创建公司',
++    'Create new workspace' => '创建新公司',
++    'Create workspace' => '创建公司',
++    'Current password' => '当前密码',
++    'Devices that skip the second step until the trust expires' => '在信任过期前跳过第二步的设备',
++    'Didn\'t receive it?' => '没收到？',
++    'Disable' => '禁用',
++    'Disabled' => '已禁用',
++    'Download' => '下载',
++    'Download as a text file' => '下载为文本文件',
++    'Each code works once. Store them somewhere you can reach without this account — they are not shown again after you regenerate them.' => '每个代码只能用一次。把它们存放在不依赖此账户就能拿到的地方——重新生成后不会再次显示。',
++    'Email' => '邮箱',
++    'Email address' => '邮箱地址',
++    'Email verification' => '邮箱验证',
++    'Enable' => '启用',
++    'Enabled' => '已启用',
++    'Enter the 6-digit code from your app' => '输入您应用中的 6 位代码',
++    'Enter the verification code generated by your mobile application.' => '输入您手机应用生成的验证码。',
++    'Enter your current password and choose a new one' => '输入当前密码并设置新密码',
++    'First name' => '名',
++    'How you get back in when you lose access to your second factor' => '当您无法使用第二因素时如何重新进入',
++    'If you didn\'t create an account, you can ignore this email.' => '如果您没有创建账户，可以忽略此邮件。',
++    'Invoices' => '账单',
++    'Job title' => '职位',
++    'Keep them somewhere safe — each one works once, and they are shown in full only here' => '把它们保存在安全的地方——每个只能用一次，且只在这里完整显示',
++    'Last name' => '姓',
++    'Login to your account' => '登录您的账户',
++    'Logout' => '退出登录',
++    'Lost access to your authenticator app? You can use one of your backup codes.' => '无法使用验证器应用？您可以用一个备用代码。',
++    'Manage how you sign in to your account' => '管理您登录账户的方式',
++    'Mobile number' => '手机号码',
++    'New invoice' => '新建账单',
++    'New password' => '新密码',
++    'Next' => '下一步',
++    'No workspace assigned' => '未分配公司',
++    'Notifications' => '通知',
++    'Open user menu' => '打开用户菜单',
++    'Open workspace menu' => '打开公司菜单',
++    'Open your authenticator app and scan this code.' => '打开您的验证器应用并扫描此代码。',
++    'Or use another method:' => '或使用其他方式：',
++    'Page header' => '页面页眉',
++    'Pair an app to generate codes without waiting for an email' => '配对一个应用生成代码，无需等邮件',
++    'Password' => '密码',
++    'Password requirements' => '密码要求',
++    'Personal details' => '个人详情',
++    'Personal information' => '个人信息',
++    'Please confirm your email address by clicking the link below.' => '请点击下方链接确认您的邮箱地址。',
++    'Please enter the code from your authenticator app.' => '请输入验证器应用中的代码。',
++    'Please enter the code in the field below.' => '请在下方字段中输入代码。',
++    'Please verify your email address. Check your inbox for the verification link.' => '请验证您的邮箱地址。检查收件箱中的验证链接。',
++    'Profile' => '个人资料',
++    'QR code for pairing an authenticator app' => '用于配对验证器应用的二维码',
++    'Receive a verification code by email when you sign in' => '登录时通过邮件接收验证码',
++    'Receive codes by email when you sign in' => '登录时通过邮件接收代码',
++    'Recovery codes' => '恢复代码',
++    'Regenerate codes' => '重新生成代码',
++    'Remember me on this device' => '在此设备上记住我',
++    'Repeat new password' => '重复新密码',
++    'Resend code' => '重新发送代码',
++    'Resend verification email' => '重新发送验证邮件',
++    'Revoke this if the device is shared or you no longer have it' => '如果设备是共用的或您已不再持有它，请撤销',
++    'Revoke trust' => '撤销信任',
++    'Save changes' => '保存更改',
++    'Save these now' => '立即保存这些',
++    'Scan the code' => '扫描代码',
++    'Security' => '安全',
++    'Select a workspace' => '选择公司',
++    'Sending is disabled until you verify your email address.' => '在您验证邮箱地址之前，发送功能被禁用。',
++    'Set up' => '设置',
++    'Set up your authenticator app' => '设置您的验证器应用',
++    'Sign in' => '登录',
++    'Signing in from here will not ask for a code' => '从这里登录不会要求输入代码',
++    'Single-use codes that stand in for your second factor' => '代替第二因素的一次性代码',
++    'This browser' => '此浏览器',
++    'This link will expire in %count%.' => '此链接将于 %count% 后过期。',
++    'Toggle navigation' => '切换导航',
++    'Trust this device' => '信任此设备',
++    'Trusted' => '受信任',
++    'Trusted devices' => '受信任设备',
++    'Two-factor authentication' => '双因素认证',
++    'Update profile' => '更新个人资料',
++    'Update your password' => '更新您的密码',
++    'Use an app such as Google Authenticator or 1Password to generate codes' => '使用 Google Authenticator 或 1Password 等应用生成代码',
++    'Verify and enable' => '验证并启用',
++    'Verify your email' => '验证您的邮箱',
++    'View codes' => '查看代码',
++    'We sent a verification code to your email.' => '我们已向您的邮箱发送了验证码。',
++    'Workspace name' => '公司名称',
++    'Workspaces' => '公司',
++    'You do not have access to any workspace yet.' => '您还没有任何公司的访问权限。',
++    'You do not have access to any workspace.' => '您没有任何公司的访问权限。',
++    'Your contact details and account information' => '您的联系方式和账户信息',
++    'Your email address is not verified yet. Did not get the email? Send another one.' => '您的邮箱地址尚未验证。没收到邮件？再发一封。',
++    'Your name and contact information' => '您的姓名和联系信息',
++    '{1} %count% day|]1,Inf[ %count% days' => '{1} %count% 天|]1,Inf[ %count% 天',
++    '{1} %count% month|]1,Inf[ %count% months' => '{1} %count% 个月|]1,Inf[ %count% 个月',
++    '{1} %count% year|]1,Inf[ %count% years' => '{1} %count% 年|]1,Inf[ %count% 年',
++    '(current)' => '（当前）',
++    'Accepted' => '已接受',
++    'Active' => '启用',
++    'Additional Email' => '附加邮箱',
++    'Amount' => '金额',
++    'Archive' => '归档',
++    'Archived' => '已归档',
++    'Authorized' => '已授权',
++    'Balance' => '余额',
++    'Cancelled' => '已取消',
++    'Captured' => '已捕获',
++    'Category' => '类别',
++    'Client' => '客户',
++    'Client mode' => '客户模式',
++    'Complete' => '已完成',
++    'Completed' => '已完成',
++    'Completed Date' => '完成日期',
++    'Completed End' => '完成日期结束',
++    'Completed Start' => '完成日期开始',
++    'Create' => '创建',
++    'Create Invoice' => '创建账单',
++    'Create New API Token' => '创建新 API 令牌',
++    'Create Quote' => '创建报价单',
++    'Created' => '创建时间',
++    'Created End' => '创建时间结束',
++    'Created Start' => '创建时间开始',
++    'Currencycode' => '货币',
++    'Date Start' => '开始日期',
++    'Date start End' => '开始日期结束',
++    'Date start Start' => '开始日期开始',
++    'Datestart' => '开始日期',
++    'Declined' => '已拒绝',
++    'Delete' => '删除',
++    'Description' => '描述',
++    'Discount' => '折扣',
++    'Draft' => '草稿',
++    'Drag and drop or browse' => '拖放文件到此处或点击浏览',
++    'Due' => '到期',
++    'Due Date' => '到期日',
++    'Due End' => '到期日结束',
++    'Due Start' => '到期日开始',
++    'Email Address' => '邮箱地址',
++    'End Date' => '结束日期',
++    'End date End' => '结束日期结束',
++    'End date Start' => '结束日期开始',
++    'Enddate' => '结束日期',
++    'Exempt' => '免税',
++    'Existing' => '已有客户',
++    'Expired' => '已过期',
++    'Failed' => '失败',
++    'Frequency' => '频率',
++    'Invoice #' => '账单编号',
++    'Invoice Date' => '账单日期',
++    'Invoice date' => '账单日期',
++    'Invoice date End' => '账单日期结束',
++    'Invoice date Start' => '账单日期开始',
++    'Invoice id' => '账单编号',
++    'Invoicedate' => '账单日期',
++    'Joined' => '加入时间',
++    'Last Login' => '上次登录',
++    'Last Used' => '上次使用',
++    'Loading...' => '加载中……',
++    'Logo' => '标志',
++    'Message' => '消息',
++    'Method' => '付款方式',
++    'Mobile' => '手机',
++    'Name' => '名称',
++    'New' => '新',
++    'NewClient' => '新建客户',
++    'Next Run Date' => '下次运行日期',
++    'Out of Scope' => '不在征税范围',
++    'Overdue' => '已逾期',
++    'Paid' => '已付款',
++    'Paid Date' => '付款日期',
++    'Paid date End' => '付款日期结束',
++    'Paid date Start' => '付款日期开始',
++    'Paiddate' => '付款日期',
++    'Paused' => '已暂停',
++    'Payable' => '应付',
++    'Pending' => '待处理',
++    'Phone' => '电话',
++    'Quote #' => '报价单编号',
++    'Quote id' => '报价单编号',
++    'Rate' => '税率',
++    'Refunded' => '已退款',
++    'Reverse Charge' => '反向收费',
++    'Revoke' => '撤销',
++    'Standard' => '标准',
++    'Status' => '状态',
++    'Suspended' => '已暂停使用',
++    'Tax' => '税费',
++    'Terms' => '条款',
++    'Text' => '文本',
++    'Total' => '总计',
++    'Type' => '类型',
++    'Unknown' => '未知',
++    'Usage Count' => '使用次数',
++    'Website' => '网站',
++    'Zero-Rated' => '零税率',
++    'System Requirements' => '系统要求',
++    'System requirements' => '系统要求',
++    'Database Config' => '数据库配置',
++    'Database config' => '数据库配置',
++    'User Account' => '用户账户',
++    'User account' => '用户账户',
++    'Review' => '确认',
++    'Install' => '安装',
++    'Finish' => '完成',
++    'Start' => '开始',
++    'Creating database' => '创建数据库',
++    'Creating admin user' => '创建管理员用户',
++    'Generating build id' => '生成构建标识',
++    'Generating secret' => '生成密钥',
++    'Creating database schema' => '创建数据库结构',
++    'Locale' => '语言区域',
++];
+diff --git a/translations/messages.zh_CN.yml b/translations/messages.zh_CN.yml
+new file mode 100644
+index 0000000..fe209ea
+--- /dev/null
++++ b/translations/messages.zh_CN.yml
+@@ -0,0 +1,2615 @@
++action:
++  add: 添加
++  back: 返回
++  cancel: 取消
++  close: 关闭
++  confirm: 确认
++  create: 创建
++  delete: 删除
++  edit: 编辑
++  save: 保存
++  submit: 提交
++  update: 更新
++active_clients: 活跃客户
++add_client: 添加客户
++add_info: 添加信息
++address: 地址
++affiliate:
++  card:
++    text: 每推荐一位客户，每年最高可赚 %earnings%。
++    title: 推荐赚钱
++  footer_link: 推荐赚钱
++  page:
++    details:
++      commission:
++        text: 您推荐的客户向报价单工作台云端版支付的每一笔款项，您都能获得 %commission% 的佣金，不只是第一笔。Business 套餐下，每位客户每年最高 %earnings%。注册后从未付款的不计入。
++        title: 您的收益
++      payout:
++        text: 该计划由 Lemon Squeezy 运营。他们会跟踪您的推荐、在其推广面板中展示您的收益并向您付款。
++        title: 如何收款
++      terms:
++        link: 阅读推广条款
++      title: 计划运作方式
++      who:
++        text: 任何人都可以参加，无论您使用报价单工作台云端版还是自托管版本。
++        title: 谁可以参加
++  pitch:
++    cta: 加入推广计划
++    lead: 把新客户推荐到报价单工作台云端版，他们支付的每一笔款项您都能获得 %commission% 佣金，月月都有。自托管用户也可以参加。
++    steps:
++      earn: 赚取他们每笔付款的 %commission%
++      join: 加入推广计划
++      share: 分享您的推荐链接
++    title: 每推荐一位客户，每年最高赚 %earnings%
++  prompt:
++    not_now: 暂不
++all_clients: 全部客户
++billing:
++  discount: 折扣
++  due_date: 到期日
++  notes_help: 备注不会向客户展示
++  subtotal: 小计
++  tax: 税费
++  total: 合计
++  withholding: 代扣与调整
++change: 更改
++change_password:
++  form:
++    confirm_password: 确认新密码
++    current_password: 当前密码
++    new_password: 新密码
++    repeat_password: 重复密码
++  requirements:
++    breach: 避免使用已在数据泄露中曝光的密码
++    length: 至少 8 个字符
++    mix: 混合使用字母、数字和符号更安全
++    title: 密码要求
++  section:
++    description: 输入当前密码并设置一个新密码
++    title: 更新密码
++  submit: 保存
++  subtitle: 更新密码以保障账户安全
++client:
++  address:
++    add: 添加地址
++    city: 城市
++    country:
++      label: 国家
++      select: 选择国家
++    delete: 删除地址
++    delete_confirm: 确定要删除这个地址吗？
++    delete_confirm_inline: 确定要删除该地址吗？
++    edit: 编辑地址
++    empty_hint: 尚未添加地址。点击下方按钮添加。
++    info: 地址信息
++    label: 地址
++    state: 省/州
++    street1: 街道 1
++    street2: 街道 2
++    view_map: 查看地图
++    zip: 邮编
++  addresses:
++    empty:
++      description: 为该客户添加账单或收货地址。
++      title: 暂无地址
++  archive:
++    success: 客户已成功归档
++  cancel: 取消
++  confirm_delete: 确定要删除这个客户吗？
++  contact:
++    add: 添加联系人
++    at_least_1: 该客户至少需要 1 位联系人
++    delete: 删除联系人
++    delete_confirm: 确定要删除这个联系人吗？
++    delete_confirm_inline: 确定要删除该联系人吗？
++    details:
++      choose: 选择
++      email: 邮箱
++      extra: 其他联系方式
++    email:
++      label: 邮箱
++    empty_hint: 点击下方按钮添加第一位联系人
++    firstName:
++      label: 名
++      placeholder: 三
++    info: 联系人信息
++    label: 联系人
++    lastName:
++      label: 姓
++      placeholder: 张
++  contacts:
++    empty:
++      description: 添加联系人，以便向该客户发送账单和报价单。
++      title: 暂无联系人
++    info:
++      list: 选择要发送 %type% 的联系人
++  create:
++    success: 客户保存成功！
++  custom_fields: 自定义字段
++  delete:
++    confirm:
++      message: 这将永久删除该客户及其全部关联数据，包括账单、报价单和付款记录。此操作无法撤销。
++      title: 删除 %name%？
++  delete_success: 客户已成功删除
++  form:
++    address_description: 为该客户添加账单或收货地址
++    contact_description: 为该客户添加至少一位联系人
++    currency:
++      empty_value: 系统默认
++    currency_code:
++      label: 货币代码
++    feature_gated:
++      generic: 此功能需要更高套餐。立即升级解锁。
++      upgrade: 立即升级
++      with_plan: 此功能在 %plan% 套餐中可用。升级即可解锁。
++    info_description: 客户企业的基本信息
++    name:
++      label: 名称
++      placeholder: 某某公司
++    payment_terms:
++      help: 设置该客户新账单的到期日。
++      label: 付款期限
++      placeholder: 公司默认（%terms%）
++    subtitle: 添加新客户，开始创建账单和报价单
++    tax_identifiers_description: 客户的税务登记号（增值税号、GSTIN、TIN、ABN 等）。会显示在开给该客户的账单和报价单上。
++    website:
++      label: 网站
++  grid:
++    actions:
++      delete: 删除
++      edit: 编辑
++      view: 查看
++    create: 创建客户
++    currency: 货币
++    outstanding_balance: 未结余额
++    total_balance: 总余额
++  heading:
++    addresses: 地址
++    contacts: 联系人
++    payments: 付款记录
++  info: 客户信息
++  invoices:
++    empty:
++      description: 准备好向该客户收费时，创建一张账单。
++      title: 暂无账单
++  menu:
++    add: 添加客户
++    create:
++      invoice: 创建账单
++      quote: 创建报价单
++    list: 客户列表
++    main: 客户
++    view: 查看客户
++  modal:
++    action:
++      close: 关闭
++      save: 保存
++    add_contact: 添加联系人
++    add_credit: 添加额度
++    credit:
++      amount: 金额
++      tip: <strong>提示：</strong>如需减去金额，在金额前加“-”，例如 <code>%amount%</code>
++    edit_address: 编辑地址
++    edit_contact: 编辑联系人
++  name: 客户名称
++  quotes:
++    empty:
++      description: 创建报价单，向该客户提出价格方案。
++      title: 暂无报价单
++  restore:
++    success: 客户已成功恢复
++  save: 保存客户
++  stats:
++    active_clients: 活跃客户
++    archived_clients: 已归档客户
++    credit: 额度余额
++    income: 总收入
++    invoices: 账单
++    number_invoices: '{0} 张账单|{1} 张账单|]1,Inf] 张账单'
++    number_quotes: '{0} 份报价单|{1} 份报价单|]1,Inf] 份报价单'
++    outstanding: 未结清
++    outstanding_balance: 未结余额
++    outstanding_invoices: 未结账单
++    paid_invoices: 已付账单
++    quotes: 报价单
++    tooltip:
++      total_invoices: 该客户的账单总数
++      total_outstanding: 该客户未结账单总数
++      total_paid: 该客户已付账单总数
++      total_quotes: 该客户的报价单总数
++    total_contacts: 联系人总数
++  tabs:
++    active: 活跃
++    archived: 已归档
++  tax_identifiers:
++    add: 添加税务标识
++    empty_hint: 尚未添加税务标识。如果该客户有增值税号、GST 号或其他注册税号，可在此添加。
++    info: 税务标识
++    remove: 移除税务标识
++  view:
++    actions:
++      add_contact: 添加联系人
++      add_credit: 添加额度
++      create_invoice: 创建账单
++      create_quote: 创建报价单
++      delete: 删除
++      edit: 编辑
++    currency: 货币：
++    more_actions: 更多操作
++    tabs:
++      info: 信息
++      invoices: 账单
++      payments: 付款记录
++      quotes: 报价单
++client_create: 创建客户
++clients: 客户
++close: 关闭
++company:
++  create:
++    back: 返回
++    cancel_anytime: 可随时取消
++    checkout_after_create: 创建公司后，您将选择套餐并前往结账。
++    create_button: 创建公司
++    currency_help: 所有账单和付款都将使用此货币
++    month: 月
++    name_help: 将显示在您的账单和报价单上
++    name_placeholder: 例如：某某公司
++    need_help: 需要帮助？
++    payment_after_create: 创建该公司需要付款。
++    payment_required_title: 需要付款
++    self_hosted_text: 可免费创建不限数量的公司。您的数据，您做主。
++    self_hosted_title: 自托管的自由
++    subtitle: 几分钟内设置好工作区，开始管理您的业务
++    then: 然后
++    title: 创建您的公司
++    trial_title: 开始免费试用
++    trial_title_paid: 开始试用
++    trial_used: 您已经使用过免费试用了。
++    view_docs: 查看文档
++  select:
++    click_to_access: 点击进入
++    create_button: 创建公司
++    create_new: 创建新公司
++    create_new_help: 再建一个工作区，管理不同的业务
++    subtitle: 选择一个公司继续
++    welcome_back: 欢迎回来 %name%
++contact:
++  email: 邮箱
++  firstName: 名
++  lastName: 姓
++contact_delete: 删除联系人
++contact_delete_success: 联系人已成功删除
++contact_details: 联系人详情
++contact_edit: 编辑联系人
++contact_saved: 联系人保存成功
++create_new: 新建
++create_now: 立即创建一个。
++created: 创建时间
++custom_field:
++  add: 添加字段
++  badge:
++    client_visible: 客户可见
++    internal: 内部
++  delete_confirm: 删除 %label%？有 %count% 条记录填写了该字段，这些值将被永久删除。
++  empty: 暂无自定义字段——点击“添加字段”创建一个。
++  flash:
++    created: 自定义字段已创建。
++    deleted: 自定义字段已删除。
++    updated: 自定义字段已更新。
++  form:
++    default_value:
++      help: 可选——预填到新记录中。留空则无默认值。
++      label: 默认值
++      placeholder: 无默认值
++    field_label:
++      label: 标签
++    option:
++      add: 添加选项
++      delete: 删除选项
++      hint: （用于单选和多选）
++      placeholder: 选项标签
++    required:
++      label: 必填
++    target:
++      help: 选择该字段出现的位置。
++      label: 适用于
++    type:
++      label: 类型
++      locked: 该字段已有 %count% 个值，类型无法更改。如需改类型，请删除后重建。
++    visibility:
++      help: 内部字段仅在管理视图中显示。客户可见字段还会出现在 PDF 和在线视图中。
++      label: 可见范围
++  reorder:
++    handle: 拖动排序
++    hint: 拖动每行左侧的手柄即可调整字段顺序。
++  tab:
++    client: 客户字段
++    contact: 联系人字段
++    invoice: 账单字段
++    quote: 报价单字段
++  title: 自定义字段
++  values: 个值
++custom_fields:
++  label: 自定义字段
++dashboard:
++  actions:
++    add_client: 添加客户
++    create_invoice: 新建账单
++    create_quote: 新建报价单
++    title: 快捷操作
++    view_payments: 付款记录
++  active_clients: 活跃客户
++  activity:
++    generated_from_recurring: 自动生成的
++    invoice_created: 已创建，客户为
++    invoice_sent: 已发送给
++    label:
++      invoice: 账单
++      payment: 付款
++      quote: 报价单
++      recurring: 周期
++    no_activity: 暂无近期动态
++    payment_for_invoice: 已收款，对应
++    payment_received: 来自 %client% 的付款
++    quote_accepted: 已被接受，接受方为
++    quote_declined: 已被拒绝，拒绝方为
++    recurring_generated: 由周期账单生成
++    sent_to_client: 已发送给客户
++    title: 近期动态
++    view_all: 查看全部
++    view_invoice: 查看账单
++    view_quote: 查看报价单
++    was_accepted: 已被接受
++    was_created: 已创建
++    was_declined: 已被拒绝
++  attention:
++    draft_invoices: 草稿账单
++    draft_label: 草稿
++    no_items: 全部处理完了！没有需要您关注的事项。
++    overdue_invoices: 逾期账单
++    pending_quotes: 待处理报价单
++    showing: '%shown% / %total%'
++    title: 需要关注
++    upcoming_recurring: 即将到来的周期账单
++    view_all: 查看全部
++  charts:
++    distribution_title: 账单状态
++    invoices: 账单
++    no_data: 暂无收入数据
++    no_data_hint: 收到付款后会显示在这里
++    no_invoices: 暂无账单
++    revenue_subtitle: 最近 12 个月
++    revenue_title: 收入趋势
++  checklist:
++    action_required: 需要操作
++    activate_subscription:
++      description: 选择套餐以保持账户可用
++      name: 激活订阅
++    add_tax_rate:
++      description: 为您账单配置税率
++      name: 添加税率
++    all_complete_message: 全部设置完成！可以开始了。
++    banner_description: 这些步骤用于设置您的公司详情、标志、税率和付款方式。任何一步都可以跳过，之后再回来完成。
++    banner_title: 还有几项要设置
++    complete: 完成
++    completed: 已完成
++    configure_payment_gateway:
++      description: 接受客户的在线付款
++      name: 配置支付网关
++    create_client:
++      description: 添加客户，开始开账单
++      name: 创建第一个客户
++    customize_settings:
++      description: 设置您的业务详情和偏好
++      name: 自定义公司设置
++    dismiss: 隐藏清单
++    dismiss_confirm: 这将永久隐藏该清单，不会再出现。如果之后需要，设置页仍然保留。
++    dismiss_confirm_title: 隐藏设置清单？
++    dismissed_message: 设置清单已隐藏。
++    items_title: 设置任务
++    percent_complete: 已完成 %percentage%
++    remaining: 剩余
++    send_invoice:
++      description: 创建并向客户发送一张账单
++      name: 发送第一张账单
++    status:
++      completed: 已完成
++      not_started: 未开始
++    subtitle: 已完成 %completed% / %total% 项任务
++    success_message: 全部设置完成。您的详情已保存，接下来就是开账单了。
++    success_title: 一切就绪
++    tasks_remaining: '{1} 还剩 %count% 步，有空时完成即可|]1,Inf] 还剩 %count% 步，有空时完成即可'
++    title: 开始使用报价单工作台
++    upload_logo:
++      description: 把您的标志添加到账单和报价单上
++      name: 上传公司标志
++    view_checklist: 查看设置清单
++    view_progress: 查看入门进度
++    view_tasks: 查看任务
++  client:
++    actions:
++      create:
++        invoice: 创建账单
++        quote: 创建报价单
++      created: 创建时间：
++      edit: 编辑
++      view: 查看
++    create: 创建新客户
++    empty: 暂无客户
++    recent: 近期客户
++    view_all: 查看全部客户
++  create:
++    client: 客户
++    invoice: 账单
++    new: 新建
++    quote: 报价单
++  distribution:
++    status:
++      cancelled: 已取消
++      draft: 草稿
++      overdue: 已逾期
++      paid: 已付款
++      pending: 待处理
++  error:
++    body: 这部分数据没能加载出来，所以这里的数字不完整。您的账单和付款记录都安全无恙。请稍后重试；如果持续失败，服务器日志里会有详情。
++    retry: 重试
++    title: 加载失败
++  hero:
++    currency_breakdown: '{1} 共 1 种货币|]1,Inf] 分货币单独显示，每种货币一行'
++    outstanding: 未结清
++    overdue: 已逾期
++    this_month: 本月
++    total_revenue: 总收入
++  income_received: 已收收入
++  invoice:
++    actions:
++      created: 创建时间：
++      edit: 编辑
++      pay: 立即付款
++      view: 查看
++    create: 创建新账单
++    empty: 暂无账单
++    recent: 近期账单
++    view_all: 查看全部账单
++  outstanding_invoices: 未结账单
++  payment:
++    actions:
++      created: 创建时间：
++      invoice: 账单：
++    no_payments: 暂无近期付款
++    recent: 近期付款
++    view_all: 查看全部付款
++  pending_quotes: 待处理报价单
++  quick_nav:
++    clients: 客户
++    invoices: 账单
++    profile: 个人资料
++    quotes: 报价单
++    settings: 设置
++    title: 快捷导航
++  quote:
++    actions:
++      created: 创建时间：
++      edit: 编辑
++      view: 查看
++    create: 创建新报价单
++    empty: 暂无报价单
++    recent: 近期报价单
++    view_all: 查看全部报价单
++  title: 仪表盘
++datagrid:
++  actions: 操作
++  all: 全部
++  apply: 应用
++  bulk_actions: 批量操作
++  clear: 清空
++  clear_selection: 清除选择
++  columns:
++    label: 列
++    reset: 恢复默认
++    toggle: 显示/隐藏列
++  confirm:
++    batch: 确定要对所选项目执行此操作吗？
++    single: 确定要执行此操作吗？
++  expand: 展开
++  expand_row: 展开行
++  export:
++    format:
++      csv:
++        hint: 适合电子表格
++        label: CSV
++      json:
++        hint: 机器可读
++        label: JSON
++      xml:
++        hint: 结构化标记
++        label: XML
++    label: 导出
++    subtitle: 选择一种格式下载筛选结果。
++  filter:
++    remove: 点击移除
++  filters: 筛选
++  flash:
++    not_found: 未找到该操作。
++    not_implemented: 该操作尚未实现。
++    select_one: 请至少选择一项。
++    success: 成功
++  empty:
++    client:
++      title: 暂无客户
++      description: 添加您要收费的个人和公司。客户建好后，几秒钟就能给他们发送账单或报价单。
++    invoice:
++      title: 暂无账单
++      description: 创建您的第一张账单，一分钟内就能发出。开启在线付款后，客户可以直接在账单上付款。
++    quote:
++      title: 暂无报价单
++      description: 发一份精美的报价单赢得业务。客户接受后，一键即可转成账单。
++    payment:
++      title: 暂无付款
++      description: 客户支付账单后，付款记录会落在这里。先发一张账单开始收款吧。
++      create: 创建账单
++  footer:
++    showing: 显示第 %start% - %end% 条，共 %total% 条结果
++  items_per_page: 每页条数
++  more_actions: 更多操作
++  no_results:
++    empty: 创建您的第一条记录开始使用。
++    filtered: 试着调整搜索或筛选条件，找到您要的内容。
++    label: 未找到结果
++  per_page: 每页显示
++  search:
++    label: 搜索
++    placeholder: 搜索……
++  select_all: 全选
++  select_row: 选择行
++  selected: 已选
++delete_client: 删除客户
++edit_client: 编辑客户
++email: 邮箱
++email_verification:
++  banner:
++    message: 在验证邮箱地址之前，部分功能（发送账单、启用周期账单）不可用。请查收邮箱中的验证链接。
++    title: 验证您的邮箱
++  flash:
++    send_invoice: 发送账单前请先验证邮箱地址。请查收邮箱中的验证链接。
++    send_quote: 发送报价单前请先验证邮箱地址。请查收邮箱中的验证链接。
++    send_reminder: 发送付款提醒前请先验证邮箱地址。请查收邮箱中的验证链接。
++exception:
++  403:
++    text: 您没有权限查看此页面。
++    title: 访问被拒绝
++  404:
++    text: 找不到您要访问的页面。
++    title: 页面未找到
++  500:
++    text: 我们这边出了点问题。请稍后重试。
++    title: 服务器内部错误
++  action:
++    back: 返回
++    dashboard: 前往仪表盘
++    sign_in: 登录
++  error:
++    text: 发生以下错误：
++  generic:
++    text: 发生了意外错误。请重试。
++    title: 哎呀，出了点问题
++  not_found:
++    text: 抱歉，您要查看的页面不存在。
++exclusive: 不含税
++export:
++  actions: 操作
++  completed: 完成时间
++  download: 下载
++  email:
++    archive_size: 压缩包大小
++    auth_note: 此下载链接需要以申请导出的用户身份登录才能使用。
++    details: 详情
++    download_export: 下载导出
++    download_link: 下载您的导出
++    ready: 您的数据导出已就绪
++    ready_body: 您申请的全量数据导出已完成。压缩包中每种实体类型各一个文件，外加一份说明内容清单。
++    ready_heading: 导出可下载了
++    requested: 申请时间
++  empty: 您还没有申请过导出。
++  format: 格式
++  history_title: 导出历史
++  request_button: 申请导出
++  request_help: 导出在后台运行。压缩包就绪后，您会收到带下载链接的邮件。
++  request_title: 申请新的导出
++  requested: 申请时间
++  size: 大小
++  status: 状态
++  title: 数据导出
++feature:
++  available_on_plan: 在 %plan% 及更高套餐中可用。
++  contact_admin: 请联系管理员启用此功能。
++  upgrade_required: 此功能需要升级
++  upgrade_to: 升级到 %plan%
++  view_all_plans: 查看全部套餐
++flash:
++  company_deleted: 公司删除成功。
++forgot_password:
++  check_email:
++    content: '邮件已发送。邮件中包含一个链接，您需要点击它来重置密码。
++
++
++      如果没收到邮件，请检查垃圾邮件文件夹或重试。
++
++      '
++    expiry: 此链接将在 %tokenLifetime% 后过期
++    heading: 查收您的邮件
++    title: 邮件已发送
++  request:
++    back_to_login: 返回登录
++    description: 忘记密码了？输入您的邮箱来重置密码。
++    heading: 忘记密码？
++    submit: 重置密码
++    title: 忘记密码？
++    username: 邮箱地址
++  reset:
++    flash:
++      success: 密码修改成功。现在可以登录了。
++    heading: 重置密码
++    title: 重置密码
++form:
++  address: 地址
++  placeholder:
++    address_line: 公寓、套房、单元等
++    choose: 请选择……
++    choose_currency: 选择货币
++    city: 城市
++    postal_code: 邮政编码
++    state_province: 州/省
++    street: 中山路 123 号
++    vat_example: 例如 GB123456789
++  validate: 验证
++  validate_vat: 验证增值税号（仅限欧盟国家）
++id: ID
++inactive_clients: 不活跃客户
++inclusive: 含税
++installation:
++  action:
++    next: 下一步
++    previous: 上一步
++    refresh: 刷新
++    restart: 重启
++    restart_process: 重新开始安装流程
++  already_installed: 应用已安装
++  config:
++    title:
++      database_config: 数据库配置
++      email_settings: 邮件设置
++      requirements_check: 系统要求检查
++  database:
++    name: 数据库名称
++    recommended: 推荐
++    select_driver: 选择数据库驱动
++    type: 数据库类型
++  finish:
++    login: 立即登录
++    success: 成功
++    success_message: 报价单工作台安装成功！
++  finish_page:
++    add_clients:
++      description: 先添加您的客户及其联系方式
++      title: 添加客户
++    all_set: 一切就绪！准备好开始管理您的账单了吗？
++    configure_settings:
++      description: 自定义您的公司详情和偏好
++      title: 配置设置
++    create_invoice:
++      description: 几秒钟生成您的第一张专业账单
++      title: 创建账单
++    launch: 启动报价单工作台
++    subtitle: 恭喜！报价单工作台已成功安装并配置完成。
++    summary:
++      admin: 您的管理员账户已可使用
++      database: 数据库已创建并配置
++      migrations: 所有必需的数据表结构已应用
++      secret: 应用已使用唯一密钥加密保护
++      title: 安装摘要
++    title: 安装完成！
++    whats_next: 接下来做什么？
++  label: 安装
++  process:
++    step:
++      createdb: 正在创建数据库
++      migrations: 正在创建数据库结构
++    title:
++      busy: 正在安装……
++      done: 完成
++  process_page:
++    retry: 重试
++    view_logs: 查看日志
++  progress:
++    step:
++      config: 数据库配置
++      finish: 完成
++      process: 安装过程
++      setup: 系统设置
++      system_check: 要求检查
++  progress_complete: 已完成 %progress%%
++  requirements:
++    all_met: 所有系统要求均已满足
++    all_met_message: 您可以继续安装。
++    mandatory: 必需
++    message: 继续之前，请确保您的系统满足最低要求。
++    not_met: 部分要求未满足
++    optional: 推荐
++  requirements_page:
++    cache_directory: 缓存目录
++    config_directory: 配置目录
++    current_user: 当前用户
++    edit_config_hint: 编辑此文件可修改 PHP 设置
++    log_directory: 日志目录
++    max_execution_time: 最大执行时间
++    memory_limit: 内存限制
++    operating_system: 操作系统
++    php_config_file: PHP 配置文件
++    php_version: PHP 版本
++    recommended: 推荐
++    required: 必需
++    status:
++      failed: 未通过
++      passed: 已通过
++      warning: 警告
++    system_information: 系统信息
++    upload_max_size: 最大上传大小
++    web_server: Web 服务器
++  setup:
++    notice: 注意
++    title:
++      admin_user: 管理员用户
++      system_settings: 系统设置
++    user_exists: 数据库中已存在管理员用户。
++  start:
++    begin: 开始安装
++    feature:
++      clients:
++        description: 跟踪客户、联系人和沟通历史
++        title: 客户管理
++      insights:
++        description: 跟踪付款、支出，并获取详细的财务报告
++        title: 财务洞察
++      invoicing:
++        description: 几秒钟创建精美、可定制的账单和报价单
++        title: 专业开单
++      payments:
++        description: 通过多种支付网关集成接受在线付款
++        title: 在线付款
++    intro: 您即将设置一个功能强大的开源账单平台，帮助您轻松管理业务财务。
++    ready: 准备好开始了吗？
++    screenshot_placeholder: '[截图占位 - 仪表盘预览]'
++    setup:
++      line1: 本安装向导将引导您完成设置过程。
++      line2: 只需几分钟即可配置数据库、设置账户并开始使用报价单工作台。
++      title: 快速简便的设置
++    tagline: 您完整的账单与结算解决方案
++    thank_you: 感谢您选择报价单工作台！
++    welcome: 欢迎使用
++  step:
++    database_configuration: 数据库配置
++    info:
++      company: 公司信息
++      user: 管理员用户信息
++    license_agreement: 许可协议
++    system_check: 系统检查
++    system_information: 系统信息
++  title: '%app_name% 安装'
++  user_account:
++    application_url: 应用 URL
++    application_url_help: 可访问此报价单工作台的 URL。包含协议（http:// 或 https://）。
++    locale_help: 目前唯一支持的语言区域是“en”。如需选择其他语言区域，请安装“intl”扩展
++    locale_placeholder: 请选择语言区域
++    telemetry: 发送匿名使用统计
++    telemetry_help: 分享匿名使用数据，帮助我们改进报价单工作台。不会收集任何个人或业务信息。
++invalid_file: 无效文件
++invoice:
++  action:
++    create: 创建账单
++    create_recurring: 创建周期账单
++    edit: 编辑账单
++    pay_now: 立即付款
++    pdf: PDF
++    print: 打印
++    view: 查看账单
++  add_payment: 添加付款
++  amount_payable: 应付金额
++  archive:
++    success: 账单已归档
++  balance: 未结余额
++  balance_due: 待付余额
++  capture_payment: 捕获付款
++  client:
++    choose: 选择客户
++    create: 请立即添加一个
++    create_new: 新客户详情
++    empty: 您还没有创建任何客户。
++    inline:
++      currency_note: 该客户将使用系统默认货币。
++    mode:
++      existing: 选择已有客户
++      new: 创建新客户
++    title: 客户
++  clone:
++    success: 账单克隆成功
++  create:
++    new: 创建账单
++    subtitle: 为您的客户制作专业账单
++    success: 账单创建成功
++    title: 创建账单
++  created: 创建时间
++  custom_fields: 自定义字段
++  date: 账单日期
++  discount: 折扣
++  due_date: 到期日
++  edit:
++    paid: 已付款的账单不能编辑
++    success: 账单更新成功
++    title: 编辑账单
++  email:
++    send_failed: 账单邮件发送失败。请在设置中检查您的邮件配置。
++  external:
++    footer:
++      cta: 免费发送您自己的账单
++      description: 为自由职业者和小企业打造的开单工具
++      powered_by: 技术支持
++    tagline: 专业开单，简单易行
++  from: 发件方
++  grid:
++    actions:
++      delete: 删除
++      edit: 编辑
++      view: 查看
++  id:
++    cancel: 取消编辑账单编号
++    edit: 编辑账单编号
++    save: 保存账单编号
++  invoice_status:
++    overdue: 已逾期
++  invoice_taxes:
++    add: 添加账单税费
++    heading:
++      direction: 方向
++      note: 备注
++      tax: 税费
++    informational: 仅供参考
++    remove: 移除账单税费
++    subtitle: 添加账单级别的税费，如预扣税（TDS）或固定附加费。
++    title: 代扣与调整
++  item:
++    add: 添加条目
++    description:
++      add: 添加描述
++      label: 条目描述
++      placeholder: 描述服务或产品……
++    heading:
++      description: 描述
++      name: 条目
++      price: 单价
++      qty: 数量
++      tax: 税费
++      total: 合计
++    name:
++      label: 条目名称
++      placeholder: 例如：网站设计
++    number: 条目 %number%
++    reorder: 调整条目顺序：拖动它，或用上下方向键移动
++    reordered: 条目已移动到第 %position% 位，共 %total% 位
++    remove: 移除条目
++    tax:
++      add: + 添加税费
++      remove: 移除税费
++  items:
++    empty:
++      description: 添加第一个条目开始使用
++      title: 暂无条目
++    title: 明细行
++  label: 账单编号
++  line_tax: 行税费
++  list:
++    income: 收入
++    outstanding: 未结清
++    recurring_title: 周期账单
++    status_legend: 账单状态图例
++    title: 账单
++  manual_reminder:
++    error:
++      invalid_csrf: CSRF 令牌无效
++      no_contacts: 无法发送提醒：该账单没有联系人
++      send_failed: 付款提醒发送失败
++    success: 付款提醒发送成功
++  mark_paid: 标记为已付款
++  menu:
++    create: 创建账单
++    list: 账单列表
++    main: 账单
++    recurring:
++      create: 创建周期账单
++      list: 周期账单列表
++      main: 周期账单
++      view: 查看周期账单
++    view: 查看账单
++  modal:
++    send_paid:
++      confirm: 发送账单
++      heading: 发送账单收据？
++      message: 这将把账单 %invoice_id% 的邮件重新发送给下列联系人。
++      recipients: 邮件将发送至：
++      title: 发送已付账单
++    send_reminder:
++      confirm: 发送提醒
++      heading: 发送付款提醒？
++      message: 这将为账单 %invoice_id% 发送付款提醒邮件给下列联系人。
++      recipients: 邮件将发送至：
++      title: 发送付款提醒
++  notes: 备注
++  number_prefix: 编号
++  paid_date: 付款日期
++  payment:
++    capture: 要为这张账单捕获一笔付款吗？
++    label: 付款
++  payment_terms:
++    due_help: 根据付款期限计算。选择“自定义”可自选日期。
++    label: 付款期限
++    recurring_help: 它生成的每张账单都按此期限到期，自开单日起算。
++  pdf:
++    due_in_days: '%days% 天后到期'
++    due_today: 今日到期
++    overdue_by: 已逾期 %days% 天
++    payment_description: 点击按钮或访问下方 URL，在线安全付款。
++    payment_title: 在线支付此账单
++    payment_url_label: 付款 URL
++    title: 账单
++  recurring:
++    activate: 启用
++    activate_start: 启用并开始
++    create:
++      subtitle: 设置自动生成账单
++      title: 创建周期账单
++    date_end: 结束日期
++    date_end_info: 如不指定结束日期，账单将无限期重复
++    date_start: 开始日期
++    day_of_month:
++      label: 每月几号
++      placeholder: 选择日期
++    days:
++      friday: 周五
++      monday: 周一
++      saturday: 周六
++      sunday: 周日
++      thursday: 周四
++      tuesday: 周二
++      wednesday: 周三
++    days_of_month: 每月中的日期
++    edit:
++      title: 编辑周期账单
++    end_after_occurrences: 在指定次数后结束
++    end_date: 结束日期
++    end_occurrence_placeholder: 账单张数
++    end_type: 结束重复方式
++    frequency: 频率
++    generated: 已生成的账单
++    months:
++      april: 4 月
++      august: 8 月
++      december: 12 月
++      february: 2 月
++      january: 1 月
++      july: 7 月
++      june: 6 月
++      march: 3 月
++      may: 5 月
++      november: 11 月
++      october: 10 月
++      september: 9 月
++    pause: 暂停
++    repeats_in_months: 在以下月份重复
++    repeats_on: 重复于
++    resume: 恢复
++    schedule:
++      description: 配置账单自动生成的时间
++      title: 周期计划
++      toggle: 展开/收起周期计划区域
++    start_date: 开始日期
++    total_generated: 累计生成
++    type:
++      label: 周期类型
++      placeholder: 选择周期类型
++    upcoming: 即将生成的期次
++    variables:
++      day: 账单的日期（如“15”）
++      day_name: 星期名称（如“周三”）
++      example_input: Subscription for {month}
++      example_label: 示例
++      example_output: '%month% 的订阅'
++      help_button: 描述中可用的变量
++      month: 月份名称（如“1 月”）
++      text: 您可以在条目描述中使用以下占位符，生成账单时会被替换：
++      year: 年份（如“2026”）
++    view:
++      ending: 结束于
++      label: 周期
++      starting: 开始于
++      title: '周期账单 #%id%'
++    view_all: 查看全部 %count% 张账单
++  save:
++    cancel: 取消
++    draft: 存为草稿
++    enable: 保存并启用
++    publish: 发布
++    send: 保存并发送
++    update: 更新
++  send:
++    invalid_csrf: CSRF 令牌无效
++    no_recipients: 无法发送账单：未找到带邮箱地址的联系人
++  send_to: 发送账单给：
++  stats:
++    active_recurring: 活跃周期账单
++    count:
++      cancelled: '{0} 张已取消账单|{1} 张已取消账单|]1,Inf] 张已取消账单'
++      draft: '{0} 张草稿账单|{1} 张草稿账单|]1,Inf] 张草稿账单'
++      overdue: '{0} 张逾期账单|{1} 张逾期账单|]1,Inf] 张逾期账单'
++      paid: '{0} 张已付账单|{1} 张已付账单|]1,Inf] 张已付账单'
++      pending: '{0} 张待处理账单|{1} 张待处理账单|]1,Inf] 张待处理账单'
++    outstanding_balance: 未结清
++    overdue: 已逾期
++    pending_invoices: 待处理
++    status_breakdown: 状态分布
++    status_format: '%active% 个启用，%draft% 个草稿，%paused% 个暂停'
++    total_generated: 累计生成
++    total_income: 总收入
++    total_invoices: 账单总数
++    upcoming_7_days: 未来 7 天内
++  status: 状态
++  subtotal: 小计
++  summary: 账单摘要
++  tabs:
++    active: 启用
++    archived: 已归档
++    label: 账单列表导航
++    recurring_active: 启用
++    recurring_archived: 已归档
++    recurring_completed: 已完成
++  tax: 税费
++  template:
++    compact:
++      label: 账单
++    editorial:
++      heading: 对账单
++      signoff: 心怀感激，
++    friendly:
++      greeting: '%name%，您好：'
++      intro: 再次感谢与我们合作。这是本次工作的账单——如有任何疑问，欢迎随时沟通。
++      signoff: 祝好，随时联系。
++    modern:
++      label: 对账单
++    photographer:
++      client_label: 致
++      intro_title: 感谢这次合作
++      signoff: 期待我们的下一次合作，
++      studio_label: 来自工作室
++      subtitle: 摄影与视觉叙事
++    studio:
++      client: 客户
++      deliverable: 交付物
++      engagement: 合作项目
++      project_label: 项目
++      studio: 工作室
++  terms: 条款与条件
++  terms_notes:
++    title: 条款与备注
++    toggle: 展开/收起条款与备注区域
++  title: '账单 #%id%'
++  to: 收件方
++  total: 合计
++  total_due: 应付总额
++  totals:
++    title: 汇总
++  transition:
++    action:
++      accept: 账单已被接受
++      archive: 账单已归档
++      cancel: 账单已取消
++      edit: 账单已退回草稿
++      new: 账单现在是草稿
++      overdue: 账单现已逾期
++      pay: 账单已付款
++      reopen: 账单已重新打开
++      sent: 账单已发送
++    exception:
++      accept: 账单无法被接受
++      archive: 账单无法归档
++      cancel: 账单无法取消
++      pay: 账单无法付款
++      reopen: 账单无法重新打开
++      sent: 账单无法发送
++    recurring:
++      action:
++        activate: 周期账单现已启用
++        archive: 周期账单已归档
++        cancel: 周期账单已取消
++        complete: 周期账单已完成其计划
++        edit: 周期账单已退回草稿
++        new: 周期账单现在是草稿
++        pause: 周期账单已暂停
++        resume: 周期账单已恢复
++  view:
++    online: 在线查看此账单：%url%
++    payments: 付款记录
++    related_quote: 关联报价单
++    toolbar:
++      archive: 归档
++      cancel: 取消
++      clone: 克隆
++      edit: 编辑
++      mark_paid: 标记已付款
++      more_actions: 更多操作
++      pay_now: 立即付款
++      publish_and_send: 发布并发送
++      reopen: 重新打开
++      send: 发送
++      send_reminder: 发送提醒
++      toggle_dropdown: 展开下拉菜单
++      view_quote: 查看报价单
++  withholding: 代扣
++invoice_status_update: 账单状态更新
++invoices: 账单
++label:
++  client: 客户
++  invoice: 账单
++  'no': 否
++  optional: 可选
++  options: 选项
++  quote: 报价单
++  required: 必填
++  search: 搜索
++  status: 状态
++  'yes': 是
++layout:
++  add_company: 添加公司
++  api_keys: API 密钥
++  aria:
++    logo: Tabler
++    open_create_menu: 打开创建菜单
++    open_user_menu: 打开用户菜单
++    toggle_navigation: 展开/收起导航
++  data_export: 数据导出
++  feedback: 分享反馈
++  profile: 个人资料
++  unsplash_credit: 从 Julian Zett 处下载免费、可任意使用的高清照片
++  user_image: 用户头像
++mcp:
++  connected_apps:
++    empty: 您还没有连接任何 AI 智能体。
++    last_used: 上次使用
++    never_used: 从未使用
++    revoke: 撤销
++    scopes: 权限范围
++    title: 已连接的应用
++  consent:
++    authorize: 授权
++    cancel: 取消
++    company: 公司
++    heading: '%client% 想要访问您的报价单工作台账户'
++    permissions: 请求的权限
++    redirect: 回调地址：%uri%
++    remember: 对该应用+公司不再询问我
++    revoke_hint: 您可以随时从您的以下页面撤销此应用
++    revoke_hint_link: 已连接的应用
++    scope:
++      read: 读取您的账单、报价单、客户、付款、税费和分析数据
++      write: 创建和修改账单、报价单、客户、付款和税费
++    title: 授权应用
++  error:
++    title: 授权错误
++  upgrade:
++    contact_admin: 请联系管理员升级套餐并启用 MCP 访问。
++    description: 您当前的套餐不包含 MCP 访问。升级订阅以授权 AI 智能体和工具。
++    title: MCP 访问不可用
++menu:
++  button:
++    create: 创建
++  top:
++    api: API 令牌
++    custom_fields: 自定义字段
++    dashboard: 仪表盘
++    integrations: 集成
++    logout: 退出登录
++    profile: 个人资料
++    settings: 设置
++    system: 系统
++    tax: 税率
++    users: 用户
++name: 名称
++no_invoices: 该客户还没有任何账单。
++no_quotes: 该客户还没有任何报价单。
++notification:
++  flash:
++    added: 集成已添加
++    deleted: 集成已删除
++    no_delete_permission: 您没有权限删除此集成
++    not_exist: 集成不存在
++    updated: 集成已更新
++    validation_errors: 请修正验证错误
++  integration:
++    add: 添加 %type% 集成
++    configure_credentials: 配置通知集成的凭据
++    delete: 删除集成
++    delete_confirm: 确定要删除吗
++    delete_title: 删除集成
++    delete_undone: 此操作无法撤销
++    delete_warning: 这将移除通知集成，且无法恢复。
++    save: 保存集成
++    save_button: 保存集成
++  marketplace:
++    all_providers: 全部服务商
++    browse: 浏览集成
++    clear_search: 清除搜索
++    close_esc: 关闭 (Esc)
++    configure: 配置
++    configured: 已配置
++    configured_title: 已配置的集成
++    edit: 编辑 %name%
++    empty_subtitle: 配置您的第一个通知集成，开始发送短信或聊天通知。
++    empty_title: 尚未配置集成
++    featured_providers: 精选服务商
++    heading: 通知集成
++    modal_title: 配置通知集成
++    no_results: 没有找到与搜索匹配的集成
++    search_aria: 搜索通知集成
++    search_placeholder: 搜索集成……
++    subtitle: 通过短信或聊天平台发送通知
++    title: 集成市场
++  provider:
++    amazon_sns: 用 Amazon SNS 发送短信和推送通知
++    discord: 向 Discord 服务器发送消息
++    fake_chat: 在开发环境中测试聊天通知
++    fake_sms: 测试短信通知，不发送真实消息
++    generic: 通过 %name% 发送 %type% 通知
++    google_chat: 向 Google Chat 空间发送通知
++    mattermost: 自托管团队沟通
++    message_bird: 全球短信平台
++    microsoft_teams: 向 Microsoft Teams 频道发送消息
++    rocket_chat: 开源团队聊天平台
++    sinch: 用于短信发送的云通信
++    slack: 向 Slack 频道发送通知
++    telegram: 通过 Telegram 机器人发送通知
++    twilio: 用 Twilio 发送短信通知
++    type_chat: 聊天
++    vonage: 通过 Vonage（原 Nexmo）可靠发送短信
++  send_failed: 通知发送失败。请在设置中检查您的邮件配置。
++  type:
++    chat: 聊天
++    sms: 短信
++    unknown: 未知
++notifications:
++  add_integration: 添加集成
++  available_channels: 可用渠道
++  categories:
++    client: 客户通知
++    invoice: 账单通知
++    payment: 付款通知
++    quote: 报价单通知
++  email_always_available: 邮件通知始终可用。添加集成可通过其他渠道接收通知。
++  email_channel: 邮件
++  empty:
++    description: 通知事件在系统中可用时会显示在这里
++    title: 暂无可用通知
++  events:
++    client_created:
++      description: 当新客户添加到您的账户时
++      title: 客户已创建
++    invoice_status_changed:
++      description: 当账单状态变化时（草稿、已发送、已付款等）
++      title: 账单状态已变化
++    payment_received:
++      description: 当收到某张账单的付款时
++      title: 已收到付款
++    quote_status_changed:
++      description: 当报价单状态变化时（草稿、已发送、已接受等）
++      title: 报价单状态已变化
++  flash:
++    saved: 通知已保存！
++  integrations_count: 您已配置 %count% 个集成
++  manage_integrations: 管理集成
++  notification_channels: 通知渠道
++  notify_via: 通知方式：
++  save_preferences: 保存偏好
++  subtitle: 选择哪些事件触发通知以及通知发送到哪里
++  title: 通知偏好
++onboarding:
++  client:
++    benefits: '下一步创建您的第一张账单
++
++      把所有客户信息集中整理在一处
++
++      跟踪付款历史和未结账单
++
++      直接通过邮件发送账单
++
++      '
++    description: 您要给谁开账单？此步骤可选，但建议完成
++    fields:
++      email:
++        help: 我们会用它给他们发送账单
++        label: 邮箱地址
++        placeholder: client@example.com
++      name:
++        help: 可以是个人或公司名称
++        label: 客户名称
++        placeholder: 张三 或 某某公司
++    title: 添加您的第一个客户
++    why_title: 为什么现在添加客户？
++  company:
++    benefits: '您的业务详情——会出现在所有账单上
++
++      您的第一个客户——可选，但能让您更快上手
++
++      您的第一张账单——看看收款有多容易
++
++      '
++    description: 首先，我们需要了解一点您的业务信息。这有助于我们为您定制体验，并确保您的账单看起来专业。
++    fields:
++      currency:
++        help: 您在账单和报价单中使用的货币
++        label: 货币
++      name:
++        help: 这是您的业务在账单和报价单上显示的名称
++        label: 公司名称
++        placeholder: 某某公司
++    setup_title: 我们要设置的内容：
++    subtitle: 首先，说说您的业务
++    time: 不到 2 分钟即可完成
++    title: 让我们开始设置
++    welcome: 欢迎使用 %app_name%！
++  complete:
++    cta_create_invoice: 创建您的第一张账单 →
++    dashboard_link: 前往仪表盘
++    description: 恭喜！您的账户已就绪，可以开始了。您可以开始创建账单、管理客户和跟踪付款。
++    docs_link: 查看文档
++    need_help: 需要帮助？查看我们的
++    next_add_client: 添加您的第一个客户
++    next_connect_payment: 连接支付网关
++    next_send_invoice: 发送您的第一张账单
++    next_steps: '创建并发送专业账单
++
++      跟踪付款和未结余额
++
++      管理您的客户和联系人
++
++      生成业务报表
++
++      '
++    next_steps_title: 接下来要做的事：
++    next_title: 接下来会发生什么？
++    pro_tip_text: 您可以在设置中自定义账单模板、添加标志并配置支付网关。
++    pro_tip_title: 小贴士：
++    subtitle: 您的账户已就绪，可以开始了
++    thanks: 感谢您选择 %app_name%
++    title: 一切就绪！
++  flash:
++    invoice_created: 🎉 您的第一张账单已就绪！您可以编辑它、发送给客户或下载 PDF。
++    onboarding_complete: 欢迎使用报价单工作台！一切已设置完毕，可以开始了。
++  invoice:
++    aha_title: 发送您的第一张账单：
++    benefits: '清楚看到账单的实际样子
++
++      立即发送或存为草稿
++
++      跟踪付款状态
++
++      用在线付款更快收款
++
++      '
++    description: 体验一下收款有多容易。
++    fields:
++      amount:
++        help: 不用追求完美——之后随时可以编辑
++        label: 金额
++        placeholder: '1000.00'
++      description:
++        help: 您要为什么服务或产品开账单？
++        label: 服务描述
++        placeholder: 例如：网站设计服务、咨询、月度顾问费
++    security: 您的账单将存为草稿——不会自动发送任何内容
++    time: 只需 30 秒即可创建
++    title: 创建您的第一张账单
++  navigation:
++    back: 返回
++    continue: 继续
++    create_invoice: 创建并查看我的账单
++    finish: 前往仪表盘
++    skip: 以后再说
++    skip_client: 跳过——我从仪表盘添加客户和账单
++  progress:
++    client: 第一个客户
++    company: 您的业务
++    complete: 就绪！
++    invoice: 第一张账单
++    label: 进度
++optional: 可选
++payment:
++  action:
++    pay: 立即付款
++  amount:
++    help: 输入您想支付的金额
++    label: 付款金额
++  balance_remaining: 剩余余额
++  capture_online:
++    help: 启用后，您将被重定向到支付网关完成付款
++    label: 在线处理付款
++  client: 客户
++  create:
++    balance: 未结余额
++    base_total: 基础总额
++    cancel: 取消
++    credit: 额度：
++    discount: 折扣
++    exception:
++      amount_exceeds_balance: 捕获金额超过未结余额
++      invoice_cannot_be_paid: 此账单无法付款
++      no_payment_methods: 当前没有可用的付款方式
++      not_enough_credit: 可用额度不足
++    force: 强制付款状态（可选）
++    invoice_date: 账单日期
++    payment_label: 付款
++    subtitle: 安全地完成您的付款
++    tite: '账单 #%id% 的付款'
++    title: '支付账单 #%id%'
++    total: 总计
++  details: 付款详情
++  flash:
++    status:
++      authorized: 付款已授权
++      cancelled: 付款已取消
++      expired: 付款已过期
++      failed: 付款失败
++      new: 新付款已创建
++      pending: 付款待处理
++      refunded: 付款已退款
++      success: 付款已完成
++      suspended: 付款已暂停
++      unknown: 发生未知错误
++  form:
++    help:
++      internal: 选择此项后，该付款选项仅供内部使用。客户将无法选择该方式完成付款。
++    label:
++      internal: 仅供内部使用
++    payment_method:
++      placeholder: 选择付款方式
++  gateway:
++    _fallback:
++      tagline: 通过此网关接受付款。
++    about:
++      title: 关于此网关
++    authorize_net_aim:
++      display_name: Authorize.Net (AIM)
++      tagline: 旧版 Authorize.Net AIM 集成。
++    badge:
++      advanced: 高级
++      recommended: 推荐
++    bank_transfer:
++      display_name: 银行转账
++      overview: 记录客户通过银行转账（EFT）发送的付款。在账单上分享您的银行信息，让客户知道往哪付，款到账后把账单标记为已付款。
++      tagline: 记录通过银行直接转账的付款。
++    be2bill_direct:
++      display_name: Be2Bill Direct
++      tagline: 旧版 Be2Bill 直连集成。
++    be2bill_offsite:
++      display_name: Be2Bill Offsite
++      tagline: 旧版 Be2Bill 托管集成。
++    cash:
++      display_name: 现金
++      overview: 记录您从客户处收到的现金。在线不收取任何费用——现金到手后把账单标记为已付款即可。
++      tagline: 记录当面收到的现金付款。
++    compare:
++      title: 不确定选哪个？
++    custom:
++      display_name: 自定义方式
++      overview: 设置您自己的付款方式——例如本地钱包或报价单工作台未列出的网关。付款手动记录。
++      tagline: 创建您自己的手动记录付款方式。
++    field:
++      enabled:
++        help: 打开后该付款方式即可用。设置完成前先保持关闭。
++        label: 已启用
++      name:
++        help: 帮助您在报价单工作台内识别此方式的标签——只有您能看到，客户看不到。例如“Stripe - 主账户”。
++        label: 显示名称
++        placeholder: 例如 Stripe - 主账户
++      paypal:
++        partner:
++          help: 您的 Payflow 合作伙伴，通常是“PayPal”。
++          label: 合作伙伴
++        password:
++          help: 来自同一 PayPal API 凭据页面。编辑时留空则保留已保存的值。
++          label: API 密码
++        signature:
++          help: 与您的 PayPal API 凭据一起列出的长签名字符串。
++          label: API 签名
++        username:
++          help: 在您的 PayPal 账户中：账户设置 > API 访问 > NVP/SOAP API 凭据。
++          label: API 用户名
++        vendor:
++          help: 您的 Payflow 商户登录（vendor）ID。
++          label: Vendor / 商户登录
++      sandbox:
++        help: 使用网关的测试环境和测试凭据——不会发生真实资金往来。关闭它以接受真实付款。
++        label: 测试（沙箱）模式
++      stripe:
++        publishable_key:
++          help: 以“pk_”开头。此密钥可以公开分享——它只在浏览器中标识您的 Stripe 账户。
++          label: 可发布密钥
++        secret_key:
++          help: 以“sk_”开头。请保密——它授权对您的账户收费。绝不要分享。
++          label: 秘密密钥
++    klarna_checkout:
++      display_name: Klarna Checkout
++      tagline: 旧版 Klarna 结账集成。
++    klarna_invoice:
++      display_name: Klarna Invoice
++      tagline: 旧版 Klarna 账单集成。
++    marketplace:
++      subtitle: 选择您想如何接受客户付款，或记录您在线下收到的付款。
++    offline:
++      display_name: 线下付款
++      overview: 用于记录您在应用之外收到的付款——支票、当面刷的卡或任何其他方式。不会自动收费；您只需把账单标记为已付款。
++      tagline: 记录在报价单工作台之外完成的付款。
++    payex:
++      display_name: PayEx
++      tagline: 旧版 PayEx 集成。
++    paypal:
++      comparison: PayPal Express Checkout（推荐）：适用于标准 PayPal 企业账户，几乎是所有人的正确选择。PayPal Pro (Payflow)：让客户留在您的站点上，但需要付费的 PayPal Payments Pro / Payflow 账户。只有 PayPal 专门为您开通了 Pro 时才选它。
++      setup_label: 获取您的 PayPal API 凭据
++    paypal_express_checkout:
++      display_name: PayPal Express Checkout
++      overview: PayPal Express Checkout 把您的客户送到 PayPal 批准付款，然后带他们返回报价单工作台。客户可以用 PayPal 余额或信用卡/借记卡付款——卡付款不需要 PayPal 账户。
++      tagline: 让客户用 PayPal 账户或卡付款。
++    paypal_pro_checkout:
++      display_name: PayPal Pro (Payflow)
++      overview: PayPal Pro (Payflow) 处理卡付款，无需把客户送到 PayPal。它需要付费的 PayPal Payments Pro 或 Payflow 账户。如果您没有，请改用 PayPal Express Checkout。
++      tagline: 在站内接受卡付款（需要 PayPal Pro 账户）。
++    section:
++      credentials:
++        subtitle: 连接您的账户。这些密钥在服务商的面板里找。
++        title: 凭据
++      details:
++        subtitle: 此付款方式在报价单工作台内如何标识。
++        title: 详情
++      more:
++        subtitle: 其他和旧版处理器。只有您已在他们那里有账户时才使用。
++        title: 更多网关
++      offline:
++        subtitle: 记录您在报价单工作台之外收到的付款，如现金或银行转账。
++        title: 线下与手动方式
++      online:
++        subtitle: 自动刷卡收费——客户通过安全结账付款。
++        title: 在线支付网关
++    setup:
++      default_label: 如何获取您的 API 密钥
++    stripe:
++      comparison: Stripe Checkout（推荐）：付款页由 Stripe 托管——设置最简单、最安全，您无需做额外的合规工作。Stripe.js：卡字段直接嵌入报价单工作台，外观更无缝，但您要承担更多 PCI 合规责任。不确定就选 Stripe Checkout。
++      setup_label: 获取您的 Stripe API 密钥
++    stripe_checkout:
++      display_name: Stripe Checkout
++      overview: Stripe 把您的客户重定向到 Stripe 托管的安全付款页，付款后再带他们回来。这是接受卡付款最快、最安全的方式，因为敏感卡数据全由 Stripe 处理。
++      tagline: 在 Stripe 托管的安全付款页上接受卡付款。
++    stripe_js:
++      display_name: Stripe.js
++      overview: Stripe.js 把卡输入字段直接嵌入报价单工作台，而不是重定向到 Stripe。结账更无缝，但您要承担更多 PCI 合规责任。大多数企业应改用 Stripe Checkout。
++      tagline: 将卡字段直接嵌入报价单工作台（高级）。
++  history:
++    title: 付款历史
++  invoice_details: 账单详情
++  invoice_summary: 账单摘要
++  line_items: 明细行
++  list:
++    grid:
++      amount: 金额
++      currency: 货币
++      invoice: 账单
++      method: 付款方式
++      payment_date: 付款日期
++      payment_id: 付款 ID
++      status: 状态
++    status_legend: 付款状态图例
++    title: 付款记录
++  marketplace:
++    action:
++      configure: 配置
++    active:
++      title: 已启用的付款方式
++    badge:
++      configured: 已配置
++      disabled: 已禁用
++      enabled: 已启用
++      popular: 热门
++      test_mode: 测试模式
++    edit_aria: 编辑 %name%
++    empty:
++      browse: 浏览支付网关
++      no_gateways: 没有找到与搜索匹配的网关
++      no_methods: 尚未配置付款方式
++      no_methods_hint: 从左侧市场选择一个网关开始。
++    gateways:
++      subtitle: 从热门支付处理器中选择，或添加自定义网关
++      title: 支付网关
++    modal:
++      close_title: 关闭 (Esc)
++      title: 配置支付网关
++    search:
++      aria: 搜索支付网关
++      clear: 清除搜索
++      placeholder: 搜索网关……
++    tab:
++      active: 已启用
++      marketplace: 市场
++  menu:
++    main: 付款
++    methods: 付款方式
++  method:
++    add: 添加付款方式
++    added: 付款方式添加成功！
++    credit: 额度
++    label: 付款方式
++    offline: 线下
++    online: 在线
++    updated: 付款方式更新成功！
++  method_settings:
++    choice:
++      placeholder: 请选择
++  methods:
++    available: 可用的付款方式
++    title: 付款方式
++  notes:
++    help: 这些备注仅供内部使用
++    label: 备注
++    placeholder: 添加关于此付款的任何备注……
++  reference:
++    help: 此付款的可选参考编号
++    label: 参考号
++    placeholder: 例如：交易 ID、支票号
++  settings:
++    configure_gateway: 配置 %method%
++    delete_aria: 删除付款方式
++    delete_modal:
++      confirm_prefix: 确定要删除吗
++      confirm_suffix: 这将移除该付款方式，且无法恢复。
++      subtitle: 此操作无法撤销
++      title: 删除付款方式
++    password:
++      hint: 留空则保留现有值
++    save: 保存付款方式
++    save_aria: 保存付款方式
++    subtitle: 配置支付网关设置和凭据
++  stats:
++    failed: 失败
++    pending: 待处理
++    this_month: 本月
++    total_received: 累计已收
++payment_made: 付款已收到
++payment_terms:
++  custom: 自定义
++  due_on_receipt: 收到即付
++  end_of_month: 月底
++  end_of_next_month: 下月底
++  net_14: 14 天内
++  net_15: 15 天内
++  net_30: 30 天内
++  net_45: 45 天内
++  net_60: 60 天内
++  net_7: 7 天内
++  net_90: 90 天内
++pdf:
++  additional_information: 附加信息
++  'no': 第
++  of: 共
++  page: 页
++  status: 状态
++  'yes': 是
++powered_by: 技术支持
++profile:
++  api:
++    create: 创建令牌
++    doc_link: API 文档
++    doc_notice: 要查看 API 文档，请访问 %link% 页面。
++    flash:
++      created: API 令牌创建成功
++      revoked: API 令牌撤销成功
++    form:
++      actions:
++        close: 关闭
++        save: 保存
++      description_placeholder: 此令牌的可选描述……
++      title: 创建 API 令牌
++      token_confirmed: 我已复制令牌
++      token_copy: 复制
++      token_copy_warning: 立即复制此令牌。出于安全原因，它不会再次显示。
++      token_important: 重要！
++      token_name: 令牌名称
++      token_usage: 在 API 请求的 X-API-TOKEN 请求头中使用此令牌。
++      token_value: 令牌值
++    history:
++      actions:
++        close: 关闭
++      last_calls_shown: 仅显示最近 100 次调用
++      last_calls_shown_note: 注意：
++      list:
++        date: 日期
++        ip: IP 地址
++        resource: 资源
++        user_agent: 用户代理
++      title: API 历史
++    stats:
++      active_tokens: 活跃令牌
++      calls_month: 本月 API 调用
++      last_activity: 最近活动
++      most_used: 最常用令牌
++    title: API 令牌
++    tokens:
++      created:
++        done: 完成
++        title: 您的新 API 令牌
++        warning:
++          body: 出于安全原因，它不会再次显示。如果丢失，请撤销此令牌并创建一个新的。
++          title: 立即复制此令牌。
++      empty: 您还没有任何 API 令牌
++      history: 查看历史
++      revoke: 撤销
++      revoke_message: 确定要撤销此令牌吗？此操作不可逆，所有使用该令牌的应用都会受影响
++      used:
++        last: 上次使用：
++        never: 从未
++        text: '%date%，来自 %ip%'
++  edit:
++    cancel: 取消
++    section:
++      personal:
++        description: 您的姓名和联系信息
++        title: 个人详情
++    submit: 保存
++    subtitle: 更新您的个人信息和联系方式
++    success: 您的个人资料已更新
++    title: 更新个人资料
++  nav:
++    api_keys: API 密钥
++    change_password: 修改密码
++    connected_apps: 已连接的应用
++    data_export: 数据导出
++    notifications: 通知
++    preferences: 偏好设置
++    profile: 个人资料
++    refer_and_earn: 推荐赚钱
++    two_factor: 双因素认证
++  password_change:
++    success: 您的密码已更新
++  show:
++    change_password: 修改密码
++    email: 邮箱
++    enabled: 已启用
++    expired: 已过期
++    first_name: 名
++    last_login: 上次登录
++    last_name: 姓
++    locked: 已锁定
++    mobile: 手机
++    'no': 否
++    personal:
++      description: 您的联系方式和账户信息
++      title: 个人信息
++    roles: 角色
++    security:
++      2fa_enabled: 双因素认证已启用
++      description: 管理您的账户安全设置
++      enable: 启用
++      google:
++        badge: 已关联
++        link: 关联您的账户与 Google，登录更方便
++        linked: 您的账户已与 Google 关联
++        sign_in: 用 Google 登录
++        title: Google 账户
++      manage: 管理
++      password:
++        description: 修改密码以保障账户安全
++        title: 密码
++      title: 安全
++    title: 个人资料 - %username%
++    update_profile: 更新个人资料
++    username: 用户名
++    'yes': 是
++quote:
++  accepted: 报价单已接受，账单已创建
++  action:
++    create:
++      success: 报价单创建成功
++    edit:
++      success: 报价单更新成功
++    pdf: PDF
++    print: 打印
++  amount_payable: 应付金额
++  archive:
++    success: 报价单已归档
++  cancelled: 报价单已取消
++  client:
++    choose: 选择客户
++    create: 请立即添加一个
++    create_new: 新客户详情
++    empty: 您还没有创建任何客户。
++    inline:
++      currency_note: 该客户将使用系统默认货币。
++    mode:
++      existing: 选择已有客户
++      new: 创建新客户
++    title: 客户
++  clone:
++    success: 报价单克隆成功
++  create:
++    new: 创建报价单
++    subtitle: 为您的客户制作专业报价单
++    success: 报价单创建成功
++    title: 创建报价单
++  created: 创建时间
++  custom_fields:
++    title: 自定义字段
++  declined: 报价单已拒绝
++  discount: 折扣
++  edit:
++    success: 报价单更新成功
++    title: 编辑报价单
++  email:
++    send_failed: 报价单邮件发送失败。请在设置中检查您的邮件配置。
++  external:
++    footer:
++      cta: 免费发送您自己的账单
++      description: 为自由职业者和小企业打造的开单工具
++      powered_by: 技术支持
++    tagline: 专业开单，简单易行
++  from: 发件方
++  grid:
++    actions:
++      delete: 删除
++      edit: 编辑
++      view: 查看
++  id:
++    cancel: 取消编辑报价单编号
++    edit: 编辑报价单编号
++    save: 保存报价单编号
++  invoice_taxes:
++    add: 添加税费
++    heading:
++      direction: 方向
++      note: 备注
++      tax: 税费
++    informational: 仅供参考
++    remove: 移除税费
++    subtitle: 添加单据级别的税费，如预扣税或固定附加费。
++    title: 代扣与调整
++  item:
++    add: 添加条目
++    description:
++      add: 添加描述
++      label: 条目描述
++      placeholder: 描述服务或产品……
++    heading:
++      description: 描述
++      name: 条目
++      price: 单价
++      qty: 数量
++      tax: 税费
++      total: 合计
++    name:
++      label: 条目名称
++      placeholder: 例如：网站设计
++    number: 条目 %number%
++    reorder: 调整条目顺序：拖动它，或用上下方向键移动
++    reordered: 条目已移动到第 %position% 位，共 %total% 位
++    remove: 移除条目
++    tax:
++      add: + 添加税费
++      remove: 移除税费
++  items:
++    empty:
++      description: 添加第一个条目开始使用
++      title: 暂无条目
++    title: 明细行
++  label: 报价单编号
++  line_tax: 行税费
++  list:
++    status_legend: 报价单状态图例
++    title: 报价单
++  menu:
++    create: 创建报价单
++    list: 报价单列表
++    main: 报价单
++    view: 查看报价单
++  notes: 备注
++  pdf:
++    date: 报价日期
++    expired: 已过期
++    expires_today: 今日到期
++    prepared_for: 致
++    title: 报价单
++    total: 报价总计
++    valid_for_days: 有效期 %days% 天
++    valid_until: 有效期至
++  reopened: 报价单已重新打开
++  save:
++    cancel: 取消
++    draft: 存为草稿
++    publish: 发布
++    send: 保存并发送
++    update: 更新
++  send_to: 发送报价单给：
++  sent: 报价单已发送
++  stats:
++    accepted_quotes: 已接受
++    count:
++      accepted: '{0} 份已接受报价单|{1} 份已接受报价单|]1,Inf] 份已接受报价单'
++      cancelled: '{0} 份已取消报价单|{1} 份已取消报价单|]1,Inf] 份已取消报价单'
++      declined: '{0} 份已拒绝报价单|{1} 份已拒绝报价单|]1,Inf] 份已拒绝报价单'
++      draft: '{0} 份草稿报价单|{1} 份草稿报价单|]1,Inf] 份草稿报价单'
++      pending: '{0} 份待处理报价单|{1} 份待处理报价单|]1,Inf] 份待处理报价单'
++    declined_quotes: 已拒绝
++    pending_quotes: 待处理
++    total_quotes: 报价单总数
++  subtotal: 小计
++  summary: 报价单摘要
++  tabs:
++    active: 启用
++    archived: 已归档
++    label: 报价单列表导航
++  tax: 税费
++  template:
++    friendly:
++      greeting: '%name%，您好：'
++      intro: 再次感谢您有意与我们合作。这是本次工作的报价单——如有任何疑问，欢迎随时沟通。
++      signoff: 祝好，随时联系。
++  terms: 条款
++  terms_notes:
++    title: 条款与备注
++    toggle: 展开/收起条款与备注区域
++  title: '报价单 #%id%'
++  to: 收件方
++  total: 合计
++  totals:
++    title: 汇总
++  transition:
++    action:
++      accept: 报价单已接受，账单已创建
++      archive: 报价单已归档
++      cancel: 报价单已取消
++      decline: 报价单已被拒绝
++      new: 报价单现在是草稿
++      publish: 报价单已发布
++      reopen: 报价单已重新打开
++      send: 报价单已发送
++      sent: 报价单已发送
++    exception:
++      accept: 报价单无法被接受
++      archive: 报价单无法归档
++  view:
++    online: 在线查看此报价单：%url%
++    related_invoice: 关联账单
++    toolbar:
++      accept: 接受
++      archive: 归档
++      cancel: 取消
++      clone: 克隆
++      decline: 拒绝
++      edit: 编辑
++      more_actions: 更多操作
++      publish_and_send: 发布并发送
++      reopen: 重新打开
++      send: 发送
++      toggle_dropdown: 展开下拉菜单
++      view_invoice: 查看账单
++  withholding: 代扣
++quote_status_update: 报价单状态更新
++quotes: 报价单
++rate: 费率
++required: 必填
++saas:
++  action:
++    back: 返回
++    contact_support: 联系支持
++    contact_support_short: 联系支持
++    switch_company: 切换公司
++  cancelled:
++    changed_mind: 改变主意了？
++    data_safe: 我们很希望您回来！您的数据安全无恙，重新启用后会一直在等您。
++    feature_clients: 客户与联系人管理
++    feature_history: 访问付款历史和报表
++    feature_invoices: 创建新的账单和报价单
++    feature_payments: 接受客户的在线付款
++    feature_recurring: 周期账单和订阅
++    features_heading: 需要重新启用才能用的功能：
++    reactivate: 重新启用订阅
++    subtitle: 您的订阅已取消。只要您准备好，我们很欢迎您以 %price%/月的价格回来。
++    title: 很遗憾您要离开
++  change:
++    description: 选择另一个套餐。升级立即生效。降级到免费套餐在当前结算周期结束时生效。
++    heading: 更改您的套餐
++    title: 更改套餐
++  company:
++    access_other: 您可以访问其他公司。
++    switch_to: 切换到 %company%
++  confirm:
++    feature: 功能
++    free_notice: 您的付费套餐将继续工作到当前结算周期结束，然后自动切换到免费套餐。
++    heading: 确认降级到 %plan%
++    paid_notice: 您的套餐将立即切换到 %plan%。变更由我们的支付服务商处理，按比例计算的差额将应用到您的下一张账单。
++    title: 确认降级
++    what_changes: 变更内容
++  feature:
++    approaching_limit: 接近套餐上限
++    available_on_plan: 此功能在 %plan% 套餐中可用。
++    remaining: 还剩 %remaining% / %total%。
++    upgrade_required: 需要升级
++    upgrade_to: 升级到 %plan%
++  flash:
++    checkout_failed: 无法创建结账会话。请稍后重试。
++    downgrade_cancel_failed: 无法取消已排期的变更：%error%
++    downgrade_cancelled: 已排期的套餐变更已取消。
++    downgrade_scheduled: 您的套餐将在当前结算周期结束时降级。
++    free_plan_active: 您的免费套餐现已生效。
++    invalid_plan: 所选套餐无效。
++    invalid_token: 安全令牌无效，请重试。
++    no_plans_available: 没有可用的订阅套餐。
++    no_subscription: 未找到订阅。
++    no_subscription_short: 未找到订阅
++    plan_changed: 您的套餐已变更。
++    plan_update_failed: 无法更新您的套餐：%error%
++    plan_updated: 您的套餐已更新。
++    subscription_activated: 您的订阅已激活。
++  menu:
++    billing: 订阅
++  overview:
++    cancel_change: 取消变更
++    change_plan: 更改套餐
++    choose_to_continue: 选择套餐以继续。
++    current_plan: 当前套餐
++    free: 免费
++    manage_payment_method: 管理付款方式
++    next_renewal: 下次续费
++    past_due_message: 请更新您的付款详情，以保持订阅有效。
++    past_due_title: 付款已逾期
++    paused_message: 您的订阅当前已暂停。
++    pending_change_message: 您将在 %date% 被移至 %plan% 套餐。
++    pending_change_title: 套餐变更已排期
++    plan_features: 套餐功能
++    renewal: 续费
++    renewal_none: —
++    started: 开始时间
++    status:
++      active: 有效
++      cancelled: 已取消
++      expired: 已过期
++      inactive: 未激活
++      past_due: 已逾期
++      paused: 已暂停
++      pending: 待处理
++      trial: 试用
++      unpaid: 未付款
++    title: 订阅
++    trial_days_left: 试用还剩 %count% 天
++    trial_ended: 您的试用已结束。
++    trial_ends: 试用结束
++    trial_keep_features: 选择付费套餐，在试用结束后继续使用全部功能。
++  paused:
++    feature_clients: 客户与联系人管理
++    feature_invoices: 不限量账单和报价单
++    feature_payments: 专业付款处理
++    feature_recurring: 周期账单和订阅
++    feature_reports: 财务报表和洞察
++    features_heading: 恢复后可访问这些功能：
++    resume: 恢复订阅
++    subtitle: 订阅暂停期间不会向您收费。随时以 %price%/月的价格恢复，重新获得全部功能访问权限。
++    title: 您的订阅已暂停
++    while_paused: 暂停期间
++    while_paused_message: 您的数据安全无恙，会一直等您。暂停期间不会收费，但您在恢复之前无法访问功能。
++  pending:
++    activate: 开始使用
++    already_activated: 已经激活了？
++    just_completed_message: 如果您刚完成付款流程，订阅可能需要片刻才能激活。您可以刷新此页面或稍等几秒。
++    just_completed_title: 刚完成结账？
++    need_help: 需要帮忙？
++    secure_checkout: 安全结账 · 可随时取消 · 无隐藏费用
++    secure_checkout_paid_trial: 安全结账 · 试用期内可随时取消 · 无隐藏费用
++    subtitle: 选择套餐，解锁开单、在线付款和报表——然后让您的业务持续运转。随时更改或取消。
++    subtitle_paid_trial: 选择套餐并添加您的付款详情即可开始。随时可以取消。
++    switch_company: 切换到另一个公司
++    title: 获得报价单工作台的完整访问权限
++    title_paid_trial: 选择您的套餐
++  plan:
++    choose: 选择套餐
++    continue_free: 继续用免费版
++    start_trial: '{1}开始 1 天试用|]1,Inf[开始 %days% 天试用'
++    subscribe: 订阅
++    current: 当前套餐
++    included: 包含
++    just_getting_started: 刚起步？
++    no_credit_card: 无需信用卡
++    not_included: 不包含
++    per_month: /月
++    recommended: 推荐
++    unlimited: 不限量
++    your_current_plan: 您当前的套餐
++  pricing:
++    subtitle: 选择适合您需求的套餐。之后可以更改。
++    title: 选择您的套餐
++  recurring:
++    feature_blocked: 周期账单在您当前的套餐中不可用。
++    feature_blocked_upgrade: 周期账单在您当前的套餐中不可用。升级到 %plan% 以启用此周期账单。
++  settings:
++    template_preview:
++      title: 模板预览
++  trial_banner:
++    cancelled:
++      cta: 续订订阅
++      message: 您的订阅已取消。您的访问权限将于 %date% 被撤销。
++      title: 订阅已取消
++    coupon:
++      cta: 延长并省 %percent%%
++      message: 立即添加您的卡，免费再用 %days% 天，然后用代码 %code% 在前 3 个月享受 %percent%% 折扣。
++      title: 再多 %days% 天 + %percent%% 折扣
++    extend:
++      cta: 延长我的试用
++      message: 在试用结束前添加付款详情，我们将为您延长 %days% 天。今日不收费，可随时取消。
++      title: 免费再多 %days% 天
++  trial_expired:
++    activate: 激活订阅
++    activate_save: 激活并省 %percent%%
++    feature_clients: 客户与联系人管理
++    feature_invoices: 不限量账单和报价单
++    feature_payments: 专业付款处理
++    feature_recurring: 周期账单和订阅
++    feature_reports: 财务报表和洞察
++    features_heading: 继续享受这些功能：
++    promo_code: 优惠码
++    promo_heading: 先别走——这是 %percent%% 折扣
++    promo_message: 立即激活您的订阅，在结账时使用代码 <strong>%code%</strong>，即可在<strong>前 3 个月享受 %percent%% 折扣</strong>。让您的账单源源不断，节奏不乱。
++    subtitle: 您的 %days% 天试用已于 %date% 结束。以 %price%/月的价格激活订阅，继续使用报价单工作台。
++    title: 您的试用已结束
++  welcome:
++    cancel_anytime: 可随时取消
++    cancel_anytime_detail: 在试用结束前改变主意，您一分钱都不用付。
++    cta_caption: 试用结束前不会向您收费。
++    cta_no_trial: 解锁完整访问权限
++    cta_trial: '{1}开始我的 1 天免费试用|]1,Inf[开始我的 %days% 天免费试用'
++    included_heading: 包含内容
++    just_completed_message: 如果您刚输入付款详情，可能需要几秒钟确认。刷新页面，或稍等片刻，它会自动更新。
++    just_completed_title: 刚完成结账？
++    need_help: 开始前有问题？
++    no_charge: 今日不收费
++    no_charge_detail: 只有在免费试用结束后，我们才会向您收费。
++    plan_free_for: '{1}免费 1 天|]1,Inf[免费 %days% 天'
++    plan_label: 您的套餐
++    plan_then: 之后 %price%/月
++    secure_checkout: 安全结账
++    secure_checkout_detail: 您的卡详情已加密，并由我们的支付服务商处理。
++    subtitle: '{1}添加您的卡，免费解锁报价单工作台一整天的全部功能。试用结束前不会收费，且您可在此之前随时取消。|]1,Inf[添加您的卡，免费解锁 %days% 天的报价单工作台全部功能。试用结束前不会收费，且您可在此之前随时取消。'
++    subtitle_no_trial: 添加您的付款详情以激活订阅，开始在一个地方发送账单、跟踪付款并收款。
++    title: 欢迎加入，%name%
++    title_no_name: 欢迎加入
++    title_no_trial: 您离完整访问只差一步
++save: 保存
++search:
++  and: 且
++  applies_to: 适用于
++  at_least: 至少
++  at_most: 至多
++  available_qualifiers: 可用的限定符
++  between_range: 在某个范围之间
++  comparison_operators: 比较运算符
++  description: 描述
++  exact_match: 精确匹配
++  example_overdue: 所有板块中逾期的记录
++  example_paid: 金额超过 500 的已付账单
++  example_payments: 按金额从高到低排序的付款
++  example_pending: 与某某公司关联的待处理项
++  example_queries: 示例查询
++  example_quotes: 2024 年 1 月 1 日之后创建的报价单
++  filter_amount: 按金额筛选
++  filter_client: 按客户名筛选
++  filter_created: 按创建日期筛选
++  filter_status: 按记录状态筛选
++  greater_than: 大于
++  guide: 搜索指南
++  guide_title: 搜索指南
++  intro: 输入即可跨所有板块搜索。用限定符缩小和筛选结果。一条查询可组合多个限定符。
++  less_than: 小于
++  limit_section: 将搜索限制在某个板块
++  placeholder: 搜索……
++  qualifier: 限定符
++  searching: 正在搜索……
++  sort_results: 对结果排序
++  supports_operators: 支持比较运算符和范围——见下文
++  values_syntax: 值 / 语法
++security:
++  login:
++    forgot_password: 忘记密码
++    login: 登录
++    login_with_google: 用 Google 登录
++    no_account: 还没有账户？
++    or: 或
++    password: 密码
++    register_now: 立即注册
++    remember: 保持登录状态
++    username: 邮箱地址
++  register:
++    cta: 创建您的免费账户
++    email: 邮箱地址
++    features:
++      clients:
++        description: 把所有客户信息集中整理在一处
++        title: 客户管理
++      invoices:
++        description: 几秒钟创建精美、可定制的账单
++        title: 专业账单
++      payments:
++        description: 接受在线付款并跟踪每笔交易
++        title: 付款跟踪
++      subtitle: 加入成千上万用报价单工作台管理财务的自由职业者和小企业
++      tax:
++        description: 自动税费计算和详细报表
++        title: 税费管理
++      title: 几分钟内开始开单
++    heading: 创建您的免费账户
++    links:
++      google: 用 Google 注册
++      login: 已经有账户了？
++      signin: 登录
++    password: 密码
++    password_confirm: 确认密码
++    placeholders:
++      company: 您的公司名称
++      email: your@email.com
++      password: 创建一个强密码
++    show_password: 显示密码
++    strength:
++      label: 至少 8 个字符
++      medium: 强度中等
++      strong: 强密码
++      weak: 弱密码
++    subheading: 今天就开始使用报价单工作台
++    submit: 注册
++    success: 您的账户已创建。登录前请先验证您的邮箱地址。
++    terms_agreement: 我同意条款与条件以及隐私政策
++    terms_agreement_html: 我同意<a href="https://solidinvoice.co/terms-of-service" target="_blank" class="link-primary" rel="external noreferrer noopener">条款与条件</a>和<a href="https://solidinvoice.co/privacy-policy" target="_blank" class="link-primary" rel="external noreferrer noopener">隐私政策</a>
++    title: 注册
++    trust:
++      control: 您的数据，您做主
++      encryption: 银行级加密
++      opensource: 开源软件
++  two_factor:
++    backup_code: 备用代码
++    code_aria_label: 输入 6 位验证码
++    code_placeholder: '000000'
++    email:
++      check_inbox: 请检查您的收件箱和垃圾邮件文件夹
++      description: 我们已向您的邮箱发送了一个 6 位验证码
++      expires: 验证码 10 分钟后过期
++      no_code: 没收到验证码？
++      resend: 重新发送验证码
++      title: 邮箱验证
++    instead: 改用
++    lost_authenticator: 丢了验证器？使用
++    security_notice: 这是保护您账户的额外安全步骤
++    settings:
++      backup:
++        available: 个代码可用
++        description: 在无法访问认证设备时使用这些代码
++        download: 下载
++        download_text: 下载为文本文件
++        important: 重要：
++        regenerate: 重新生成代码
++        save_notice: 把这些代码保存在安全的地方。每个代码只能使用一次。
++        store_safely: 妥善保管——每个只能使用一次
++        title: 备用代码
++        view: 查看代码
++      disable: 禁用
++      email:
++        codes_sent_to: 代码将发送到
++        description: 登录时通过邮件接收验证码
++        title: 邮箱认证
++      enable: 启用
++      modal:
++        enter_code: 输入您应用中的 6 位代码
++        manual_entry: 无法扫描？手动输入
++        manual_instruction: 在您的验证器应用中输入此代码：
++        qr_alt: 二维码
++        scan_instruction: 用您的验证器应用扫描此二维码
++        scan_qr: 扫描二维码
++        setup_title: 设置验证器应用
++        verify_code: 验证代码
++        verify_enable: 验证并启用
++      set_up: 设置
++      status:
++        disabled: 已禁用
++        enabled: 已启用
++      totp:
++        configured: 您的验证器应用已配置好，可以使用了
++        description: 使用 Google Authenticator、Authy 或类似应用进行验证
++        not_configured: 设置验证器应用以增强安全性
++        title: 验证器应用
++      trusted:
++        badge: 设备受信任
++        description: 此设备受信任，不需要 2FA 验证
++        note: 在此设备上不会要求您输入验证码
++        revoke: 撤销信任
++        title: 受信任设备
++    subtitle: 为您的账户增加一层安全保护
++    title: 双因素认证
++    totp:
++      description: 输入验证器应用中的验证码
++    trust_device: 信任此设备 30 天
++    try_another_method: 试试其他验证方式
++    verification_code: 验证码
++    verify_continue: 验证并继续
++settings:
++  address:
++    city: 城市
++    city_placeholder: 城市
++    country: 国家
++    state: 州 / 省
++    state_placeholder: 州或省
++    street1: 街道地址
++    street1_placeholder: 街道地址第 1 行
++    street2: 街道地址 2
++    street2_placeholder: 公寓、套房、单元等（可选）
++    zip: 邮政编码
++    zip_placeholder: 邮编
++  bcc_address:
++    help: 接收每封发出的 %type% 邮件的密送副本。
++  email_subject:
++    help: '用 {id} 包含 %type% 编号。例如：“新 %type% - #{id}”'
++    placeholder: '新 %type% - #{id}'
++  logo:
++    help: 推荐：方形图片，至少 200x200px。PNG 或 JPG 格式。
++  mail_transport:
++    provider:
++      label: 邮件服务商
++      placeholder: 选择邮件服务商
++  numbering:
++    description: 配置 %type% 编号的生成方式。
++  numbering_strategy:
++    help: 选择 %type% 编号的生成方式。
++  page:
++    company:
++      business_address: 营业地址
++      business_details: 业务详情
++      contact_details: 联系方式
++      contact_email: 联系邮箱
++      contact_email_placeholder: contact@yourcompany.com
++      contact_help: 此信息会出现在您的账单和报价单上。
++      currency: 默认货币
++      currency_help: 新账单和报价单使用的默认货币。已开出的账单和报价单保持其开单时的货币。
++      logo: 公司标志
++      name: 公司名称
++      name_placeholder: 您的公司名称
++      phone: 电话号码
++      phone_placeholder: 138 0000 0000
++      profile: 公司资料
++    danger:
++      delete: 删除公司
++      delete_help: 永久删除您的公司及全部关联数据。此操作无法撤销。
++      modal:
++        company_name_aria: 要输入的公司名称
++        confirm_prompt: 如需确认删除，请准确输入下方显示的公司名称：
++        input_placeholder: 输入公司名称确认
++        title: 确认删除公司
++        warning: 警告！
++        warning_help: 此操作将永久删除您的公司及全部关联数据，包括账单、报价单、客户和付款。此操作无法撤销。
++      title: 危险区
++    design:
++      template:
++        preview: 预览
++        preview_full: 打开完整预览
++        subtitle: 选择您的账单和报价单在客户看到的所有地方所用的设计——PDF 下载、邮件和客户门户。
++        title: 账单与报价单模板
++    display:
++      title: 显示设置
++      watermark: 显示状态水印
++    domain:
++      custom_domain: 自定义域名
++      dns_footer: CNAME 生效后，您的自定义域名将自动解析到报价单工作台——无需进一步操作。
++      dns_help: 保存后，在您的 DNS 服务商处添加一条 CNAME 记录，让您的域名指向报价单工作台。DNS 变更最长可能需要 24 小时传播。
++      dns_name: 名称 / 主机
++      dns_title: 需要设置 DNS
++      dns_type: 类型
++      dns_value: 值 / 目标
++      subtitle: 用您自己的域名（如 invoices.yourcompany.com）提供报价单工作台服务，而不是默认 URL。
++      title: 域名
++    email:
++      bcc: 密送邮箱地址
++      delivery:
++        subtitle: 选择并配置您的邮件投递服务。
++        title: 邮件投递
++      notifications: 邮件通知
++      sender:
++        from_address: 发件邮箱地址
++        from_address_help: 回复将发送到此地址。
++        from_name: 发件人名称
++        from_name_help: 显示在“发件人”字段中的名称。
++        from_name_placeholder: 您的公司名称
++        subtitle: 配置您的邮件在收件人眼中的样子。
++        title: 发件人信息
++      subject: 邮件主题行
++    general:
++      title: 通用设置
++    numbering:
++      example: 示例：
++      prefix: 编号前缀
++      prefix_help: 加在编号之前。例如“INV-”会得到 INV-001
++      strategy: 编号策略
++      suffix: 编号后缀
++      suffix_help: 加在编号之后。例如“-2024”会得到 001-2024
++      title: 编号方案
++    payment_terms:
++      help: 新账单以这些条款开始。客户可以有自己的条款。“自定义”则到期日由您填写。
++      label: 默认付款期限
++      title: 付款期限
++    reminder:
++      enable: 启用自动提醒
++      enable_help: 启用后，付款提醒将根据下方计划自动发送。
++      how_help: 提醒每天上午 9:00 发送。每张账单最多收到 4 次自动提醒（1 次到期前 + 3 次逾期）。最后一次提醒后，您会收到一条升级通知，以便手动处理该账单。已付款的账单不会收到提醒。
++      how_label: 运作方式：
++      overdue:
++        subtitle: 自动提醒在账单逾期后第 1、7、14 天发送。最后一次（第 14 天）提醒后，会向内部用户发送升级通知以便人工跟进。
++        title: 逾期提醒计划
++        tone_help: 提醒语气逐步加强：逾期 1 天时礼貌，7 天时坚定，14 天时紧急。
++        tone_label: 语气递进：
++      pre_due:
++        days: 到期前天数
++        days_help: 在账单到期前这么多天发送提醒（0 表示到期日当天发送）。
++        enable: 启用到期前提醒
++        subtitle: 在账单到期前发送友好的提醒，帮助客户按时付款。
++        title: 到期前提醒
++      subtitle: 为待处理账单自动向客户发送付款提醒。提醒在到期日前发送，并在账单逾期后按间隔发送。
++      title: 付款提醒
++    save: 保存设置
++    tab:
++      design: 设计
++      email: 邮件
++      invoice: 账单
++      quote: 报价单
++      system: 公司
++  save: 保存
++  saved:
++    success: 设置保存成功！
++  upgrade:
++    activate: 激活订阅
++    activate_tooltip: 激活订阅以解锁此功能
++    label: 升级套餐
++    label_plan: 升级到 %plan%
++    tooltip: 升级您的套餐以解锁此功能
++    tooltip_plan: 升级到 %plan% 以解锁此功能
++  watermark:
++    help: 在 %type% 单据上显示视觉水印（如已付款、草稿）。
++status:
++  accepted: 已接受
++  active: 启用
++  archived: 已归档
++  authorized: 已授权
++  cancelled: 已取消
++  captured: 已捕获
++  complete: 已完成
++  credit: 额度
++  declined: 已拒绝
++  draft: 草稿
++  expired: 已过期
++  failed: 失败
++  inactive: 未激活
++  new: 新
++  overdue: 已逾期
++  paid: 已付款
++  paused: 已暂停
++  pending: 待处理
++  refunded: 已退款
++  suspended: 已暂停使用
++  unknown: 未知
++success: 成功
++tax:
++  company_identifiers:
++    add: 添加税务标识
++    description: 添加您自己企业的税务标识（VAT、GST、TIN、ABN 等）——它们会出现在您开出的账单和报价单上。
++    empty: 尚未配置税务标识。添加一个以在您的账单上显示。
++    label: 类型
++    primary: 主要
++    remove: 删除税务标识
++    save: 保存税务标识
++    title: 公司税务标识
++    value: 编号
++  direction:
++    additive: 附加
++    deductive: 扣除
++    informational: 信息
++  exclusive: 不含税
++  form:
++    input:
++      validate: 验证
++  grid:
++    actions:
++      edit: 编辑
++  inclusive: 含税
++  invoice_tax:
++    note:
++      label: 备注
++      placeholder: 可选备注（如反向收费 VAT 提示）
++    tax:
++      placeholder: 选择一项税费
++  line_tax:
++    tax:
++      placeholder: 无税费
++  rates:
++    add: 添加税率
++    cancel: 取消
++    details: 税费详情
++    edit: 编辑税率
++    explanation: '<b>含税</b>：税费已包含在项目价格中<br />
++
++      <b>不含税</b>：税费在项目价格之外另行计算<br />
++
++      <b>固定费率</b>：无论项目价格多少，都收取固定金额<br />
++
++      '
++    form:
++      description: 设置税率详情和计算方法
++      subtitle: 为账单和报价单配置税率
++    save: 保存
++    title: 税率
++    type:
++      select: 选择
++  vat_number: VAT 编号：
++title: 消息
++type: 类型
++users:
++  add: 添加用户
++  create:
++    generate_password: 生成随机密码
++    success: 用户创建成功！
++  edit: 编辑用户
++  empty:
++    description: 邀请您的第一位团队成员开始协作。
++    title: 还没有用户
++  grid:
++    actions:
++      delete: 删除
++      edit: 编辑
++    invitation:
++      actions:
++        resend: 重新发送邀请
++  invitation:
++    accept:
++      success: 邀请接受成功！您现在可以登录了。
++    delete:
++      success: 邀请删除成功！
++    exists: 此邮箱地址已有一份现存邀请
++    success: 邀请发送成功！
++  invitations:
++    empty:
++      description: 所有邀请都已被接受，或没有待处理的邀请。
++      title: 没有待处理的邀请
++  invite:
++    details:
++      description: 输入您要邀请的人的邮箱地址
++      title: 邀请详情
++    email:
++      help: 该用户将收到一封邀请邮件，其中有设置账户的说明
++      label: 邮箱地址
++    info: 被邀请的用户将收到一封带链接的邮件，用于接受邀请并设置账户。邀请链接 7 天后过期。
++    send: 发送邀请
++    subtitle: 发送邀请，让新用户加入您的组织
++    title: 邀请用户
++  invite_user: 邀请用户
++  save: 保存
++  stats:
++    active_users: 活跃用户
++    pending_invitations: 待处理邀请
++    recently_joined: 最近加入（30 天）
++  tabs:
++    active_users: 活跃用户
++    pending_invitations: 待处理邀请
++  title: 用户
++view: 查看
++website: 网站
+diff --git a/translations/validators.zh_CN.yml b/translations/validators.zh_CN.yml
+new file mode 100644
+index 0000000..d584bc0
+--- /dev/null
++++ b/translations/validators.zh_CN.yml
+@@ -0,0 +1,84 @@
++client:
++  constraint:
++    contacts:
++      min: 您需要为此客户至少添加一个联系人
++    unique_name: 名为“{{ value }}”的客户已存在。
++core:
++  constraint:
++    application_url_host: 此域名为默认应用 URL 保留。
++  custom_field:
++    field_key: 字段键必须以小写字母开头，且只能包含小写字母、数字和下划线。
++    similar_label: 所选目标已存在标签相似的自定义字段。
++    unique_label: 所选目标已存在此标签的自定义字段。
++install:
++  database:
++    driver:
++      not_blank: 请选择数据库驱动。
++  requirements:
++    not_met: 您的系统不满足运行报价单工作台的最低要求。请修复下方列出的问题。
++  user_account:
++    email:
++      not_blank: 请输入邮箱
++    first_name:
++      not_blank: 请输入名字
++    last_name:
++      not_blank: 请输入姓氏
++    locale:
++      not_blank: 请选择语言区域
++    password:
++      not_blank: 您必须输入一个安全的密码
++invoice:
++  lines:
++    min: 您需要为账单至少添加 1 行
++  users:
++    min: 您需要为账单至少选择 1 位用户
++notification:
++  constraint:
++    transport_setting:
++      unique_name: 该名称已被使用
++quote:
++  lines:
++    min: 您需要为报价单至少添加 1 行
++  users:
++    min: 您需要为报价单至少选择 1 位用户
++recurring_invoice:
++  end_date:
++    future: 结束日期必须在未来
++  lines:
++    min: 您需要为账单至少添加 1 行
++  schedule:
++    days:
++      monthly_required: 按月重复时，您必须至少选择一天
++      weekly_required: 按周重复时，您必须至少选择一天
++      yearly_required: 按年重复时，您必须至少选择一个月
++    end_date:
++      required: 您必须指定结束日期
++    end_occurrence:
++      required: 您必须指定发生次数
++    end_type:
++      required: 您必须选择结束类型
++    type:
++      required: 您必须选择重复类型
++  users:
++    min: 您需要为账单至少选择 1 位用户
++tax:
++  constraint:
++    incompatible:
++      flat_rate_compound: 固定费率税费不能是复合税。
++      inclusive_compound: 一项税费不能既含税又是复合税。
++user:
++  email:
++    invalid: 邮箱 {{ value }} 不是有效的邮箱。
++    not_blank: 请输入您的邮箱
++  password:
++    compromised: 此密码已在数据泄露中出现，请使用其他密码。
++    fields_match: 两个密码字段必须一致。
++    min_length: 您的密码应至少有 {{ limit }} 个字符
++    min_length_long: 您的密码长度必须至少为 {{ limit }} 个字符
++    mismatch: 两次密码不一致。
++    not_blank: 请输入密码
++    weak: 您的密码太弱。请使用字母、数字和符号混合的更强密码。
++  register:
++    accept_terms: 您必须接受条款与条件才能注册
++  turnstile:
++    failed: 验证码验证失败。请重试。

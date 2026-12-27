@@ -1,0 +1,208 @@
+name: si-build
+
+# 报价单工作台：上游 SolidInvoice 3.1.4 → 打本地化补丁 → bun 构建前端 →
+# 装配应用目录（composer 生产依赖 + 随包 PHP 8.5 运行时）→ 塞进 Tauri 壳资源目录 →
+# NSIS 安装包 → 冒烟（装/启/向导中文页/CLI 预装后登录走通/关窗停服）→
+# 独立 job 用同一应用目录灌演示数据截 5 张商品图。
+# 手动触发（workflow_dispatch），与既有工作流互不影响。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Bun 1.3.14
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+
+      - name: Setup PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: curl, gd, intl, mbstring, openssl, pdo_sqlite, sqlite3, soap, sockets, xsl, zip, exif, fileinfo, opcache
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Download upstream 3.1.4 and apply localization patch
+        shell: pwsh
+        run: |
+          $work = Join-Path $PWD 'si-work'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $zip = Join-Path $work 'upstream.zip'
+          Invoke-WebRequest -Uri 'https://github.com/SolidInvoice/SolidInvoice/archive/refs/tags/3.1.4.zip' -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $work -Force
+          $srcRoot = Join-Path $work 'SolidInvoice-3.1.4'
+          New-Item -ItemType Directory -Force -Path (Join-Path $work 'src') | Out-Null
+          Copy-Item -Path (Join-Path $srcRoot '*') -Destination (Join-Path $work 'src') -Recurse -Force
+          # 补丁文件防 CRLF：checkout 可能把 .patch 转成 CRLF，上下文必然对不上，应用前先归一化为 LF
+          $patchPath = "${{ github.workspace }}\si-build\si-src.patch"
+          [IO.File]::WriteAllText($patchPath, ([IO.File]::ReadAllText($patchPath) -replace "`r`n", "`n"))
+          # git apply 必须在仓库根用 --directory 指到 src 树（在子目录里跑会静默跳过、退出码 0）
+          git apply --directory="si-work/src" --whitespace=nowarn $patchPath
+          if ($LASTEXITCODE -ne 0) { throw '本地化补丁应用失败' }
+          # 补丁生效校验：APP_NAME 与中文目录表必须已就位，否则当场失败
+          $core = Get-Content (Join-Path $work 'src\src\CoreBundle\SolidInvoiceCoreBundle.php') -Raw -Encoding UTF8
+          if ($core -notmatch '报价单工作台') { throw '本地化补丁未生效（APP_NAME 校验不过）' }
+          if (-not (Test-Path (Join-Path $work 'src\translations\messages.zh_CN.yml'))) { throw '中文目录表 messages.zh_CN.yml 缺失' }
+          if (-not (Test-Path (Join-Path $work 'src\translations\messages.zh_CN.php'))) { throw '中文目录表 messages.zh_CN.php 缺失' }
+          if (-not (Test-Path (Join-Path $work 'src\router.php'))) { throw 'router.php 缺失' }
+          # 二进制图标不走文本补丁，显式拷入（logo 在构建前就位）
+          $assets = "${{ github.workspace }}\si-build\assets"
+          Copy-Item (Join-Path $assets 'logo.png') (Join-Path $work 'src\assets\img\logo.png') -Force
+          Copy-Item (Join-Path $assets 'favicon.ico') (Join-Path $work 'src\public\favicon.ico') -Force
+          Copy-Item (Join-Path $assets 'apple-touch-icon.png') (Join-Path $work 'src\public\apple-touch-icon.png') -Force
+          Write-Host '补丁应用完成，图标已就位，校验通过'
+
+      - name: Build frontend (bun + webpack encore)
+        shell: pwsh
+        working-directory: si-work/src
+        run: |
+          bun install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'bun install 失败' }
+          bun run build
+          if ($LASTEXITCODE -ne 0) { throw 'webpack 构建失败' }
+          if (-not (Test-Path 'public\build\entrypoints.json')) { throw 'public\build\entrypoints.json 不存在' }
+          Write-Host '前端构建完成'
+
+      - name: Stage app dir (composer prod deps + bundled PHP runtime)
+        shell: pwsh
+        env:
+          SOLIDINVOICE_ENV: prod
+          SOLIDINVOICE_DEBUG: '0'
+          COMPOSER_ALLOW_SUPERUSER: '1'
+        run: |
+          $src = Join-Path $PWD 'si-work\src'
+          $app = Join-Path $PWD 'si-work\app'
+          New-Item -ItemType Directory -Force -Path $app | Out-Null
+          robocopy $src $app /E /XD node_modules .git var /NFL /NDL /NJH /NJS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy 失败: $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0
+          Push-Location $app
+          composer install --no-dev --no-interaction --optimize-autoloader
+          if ($LASTEXITCODE -ne 0) { throw 'composer install 失败' }
+          Pop-Location
+          # 本地实证过的坑：post-install 脚本失败时 autoload_runtime.php 会缺失，兜底重生成
+          if (-not (Test-Path (Join-Path $app 'vendor\autoload_runtime.php'))) {
+            Write-Host 'autoload_runtime.php 缺失，跑 dump-autoload 兜底'
+            Push-Location $app
+            composer dump-autoload --optimize
+            if ($LASTEXITCODE -ne 0) { throw 'composer dump-autoload 失败' }
+            Pop-Location
+          }
+          if (-not (Test-Path (Join-Path $app 'vendor\autoload_runtime.php'))) { throw 'vendor\autoload_runtime.php 仍缺失' }
+          # 清掉装配期生成的缓存/日志：路径与买家机器无关，首启在买家机上重新预热
+          Remove-Item (Join-Path $app 'var') -Recurse -Force -ErrorAction SilentlyContinue
+          # 随包 PHP 运行时：拷贝 setup-php 的整个 PHP 目录（php.exe + ext/*.dll）
+          $phpExe = (Get-Command php).Source
+          $phpDir = Split-Path $phpExe
+          Write-Host "PHP 运行时来源: $phpDir"
+          robocopy $phpDir (Join-Path $app 'php') /E /NFL /NDL /NJH /NJS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy php 失败: $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0
+          # 用与壳完全一致的 -n + -d 参数校验随包 PHP 的模块集
+          $appPhp = Join-Path $app 'php\php.exe'
+          $extDir = Join-Path $app 'php\ext'
+          $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll'
+          $args = @('-n', '-d', "extension_dir=$extDir", '-d', 'zend_extension=php_opcache.dll')
+          foreach ($e in $exts) { $args += @('-d', "extension=$e") }
+          $args += @('-m')
+          $mods = & $appPhp @args
+          Write-Host ($mods -join ', ')
+          foreach ($need in 'curl','gd','intl','mbstring','openssl','PDO','pdo_sqlite','sqlite3','soap','sockets','xsl','zip','exif','fileinfo','Zend OPcache') {
+            if ($mods -notcontains $need) { throw "随包 PHP 缺模块: $need" }
+          }
+          $size = (Get-ChildItem $app -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host ("app 目录总大小: {0:N0} 字节" -f $size)
+
+      - name: Upload app artifact (for screenshots job)
+        uses: actions/upload-artifact@v4
+        with:
+          name: si-app
+          path: si-work/app
+          retention-days: 3
+
+      - name: Place app into Tauri resources
+        shell: pwsh
+        run: |
+          $dest = 'si-shell/src-tauri/resources/si-app'
+          Remove-Item (Join-Path $dest '.gitkeep') -ErrorAction SilentlyContinue
+          robocopy 'si-work/app' $dest /E /NFL /NDL /NJH /NJS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy 失败: $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0
+          if (-not (Test-Path (Join-Path $dest 'php\php.exe'))) { throw '资源目录缺少 php\php.exe' }
+          if (-not (Test-Path (Join-Path $dest 'public\index.php'))) { throw '资源目录缺少 public\index.php' }
+          if (-not (Test-Path (Join-Path $dest 'router.php'))) { throw '资源目录缺少 router.php' }
+          Write-Host '应用已就位进 Tauri 资源目录'
+
+      - name: Tauri build (NSIS)
+        shell: pwsh
+        working-directory: si-shell
+        run: |
+          npm install --no-fund --no-audit
+          npx tauri build
+          Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object { Write-Host "installer: $($_.FullName) $($_.Length)" }
+
+      - name: Smoke test (install / wizard / login flow / close stops service)
+        shell: pwsh
+        run: .\scripts\si-smoke.ps1
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: si-smoke
+          path: artifacts/si-tauri
+          if-no-files-found: warn
+          retention-days: 7
+
+  screenshots:
+    needs: build-and-smoke
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download app artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: si-app
+          path: artifacts-in/si-app
+
+      - name: Seed demo data and capture UI screenshots
+        shell: pwsh
+        run: .\scripts\si-shots.ps1
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: si-screenshots
+          path: artifacts/si-screenshots
+          if-no-files-found: warn
+          retention-days: 7

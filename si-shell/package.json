@@ -1,0 +1,11 @@
+{
+  "name": "baojia-gongzuotai-shell",
+  "version": "3.1.4",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
