@@ -147,6 +147,37 @@ jobs:
           $cacheDir = Join-Path $app 'sandbox\pyodide\_build\cache'
           New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
           New-Item -ItemType File -Force -Path (Join-Path $cacheDir '.keep') | Out-Null
+          # 符号链接实体化：上游用符号链接把 node_modules 里的前端库挂进
+          # bower_components/ 与 static/（jquery 等是 app.html 的硬依赖，全局
+          # jQuery 缺失会让主包启动即抛错、界面永远停在加载屏）。ZIP 解压到
+          # Windows 后链接只剩文本文件，必须逐个换成真实副本（源在装配树自己的
+          # 生产 node_modules 里；个别源不存在则跳过并打日志）。
+          $linkFixes = @(
+            @{ Dest = 'bower_components\jquery';              Src = 'node_modules\jquery';                          Dir = $true },
+            @{ Dest = 'bower_components\jquery-ui';           Src = 'node_modules\jquery-ui';                       Dir = $true },
+            @{ Dest = 'bower_components\bootstrap';           Src = 'node_modules\bootstrap';                       Dir = $true },
+            @{ Dest = 'bower_components\bootstrap-datepicker'; Src = 'node_modules\bootstrap-datepicker';           Dir = $true },
+            @{ Dest = 'static\hljs.default.css';              Src = 'node_modules\highlight.js\styles\default.css'; Dir = $false },
+            @{ Dest = 'static\katex';                         Src = 'node_modules\katex\dist';                      Dir = $true },
+            @{ Dest = 'static\toastui-calendar.min.css';      Src = 'node_modules\@toast-ui\calendar\dist\toastui-calendar.min.css'; Dir = $false },
+            @{ Dest = 'static\swagger-ui-bundle.js';          Src = 'node_modules\swagger-ui-dist\swagger-ui-bundle.js'; Dir = $false },
+            @{ Dest = 'static\swagger-ui.css';                Src = 'node_modules\swagger-ui-dist\swagger-ui.css';  Dir = $false }
+          )
+          foreach ($fix in $linkFixes) {
+            $dest = Join-Path $app $fix.Dest
+            $srcPath = Join-Path $app $fix.Src
+            if (-not (Test-Path $srcPath)) { Write-Host "链接实体化跳过（源不存在）: $($fix.Dest)"; continue }
+            if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+            if ($fix.Dir) {
+              robocopy $srcPath $dest /E /NFL /NDL /NJH /NJS | Out-Null
+              if ($LASTEXITCODE -ge 8) { throw "链接实体化拷贝失败: $($fix.Dest)" }
+              $global:LASTEXITCODE = 0
+            } else {
+              Copy-Item $srcPath $dest -Force
+            }
+            Write-Host "链接已实体化: $($fix.Dest)"
+          }
+          Assert-Path (Join-Path $app 'bower_components\jquery\dist\jquery.min.js')
           # 随包 Node 运行时
           $nodeExe = (Get-Command node).Source
           Copy-Item $nodeExe (Join-Path $app 'node.exe') -Force
