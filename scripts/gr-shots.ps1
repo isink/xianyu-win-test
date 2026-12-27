@@ -38,15 +38,32 @@ function Assert([bool]$Cond, [string]$Msg) {
     if (-not $Cond) { throw "断言失败: $Msg" }
 }
 function Wait-Http200([string]$Url, [int]$TimeoutSec) {
+    # curl.exe 跟随重定向（Invoke-WebRequest 对 302 抛错不跟随，run 8 实测）
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $bodyFile = Join-Path $env:TEMP ('gr-http-{0}.html' -f [guid]::NewGuid().ToString('N'))
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
-        try {
-            $r = Invoke-WebRequest -Uri $Url -TimeoutSec 15 -ErrorAction Stop
-            if ($r.StatusCode -eq 200) { return $r }
-        } catch { Log "等待 $Url : $($_.Exception.Message)" }
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -o $bodyFile -w '%{http_code}' $Url 2>$null
+        if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
+            return [pscustomobject]@{ StatusCode = 200; Content = (Get-Content $bodyFile -Raw) }
+        }
+        Log "等待 $Url : curl http=$code exit=$LASTEXITCODE"
     }
     return $null
+}
+function CurlJson([string]$Url, [string]$Jar, [string]$Method = 'GET', [string]$BodyFile = '') {
+    $args = @('-s', '-b', $Jar, '-c', $Jar, '--max-time', '60')
+    if ($Method -ne 'GET') {
+        $args += @('-X', $Method, '-H', 'Content-Type: application/json', '-H', 'X-Requested-With: XMLHttpRequest')
+    }
+    if ($BodyFile) { $args += @('--data-binary', "@$BodyFile") }
+    $args += $Url
+    $raw = & curl.exe @args
+    Assert ($LASTEXITCODE -eq 0) "curl $Method $Url 退出码 $LASTEXITCODE"
+    return ($raw | ConvertFrom-Json)
+}
+function Write-Utf8NoBom([string]$Path, [string]$Text) {
+    [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
 }
 
 $script:ServerProc = $null
@@ -104,29 +121,28 @@ try {
 
     Step 'REST 全链实测：免密登录 → 建文档 → 建表/公式 → 录数据 → 公式结果断言' {
         $base = "http://127.0.0.1:$Port"
-        $script:Session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-        # /signin：MinimalLogin 自动建会话并跳回个人工作区首页
-        $r = Invoke-WebRequest -Uri "$base/signin" -WebSession $script:Session -TimeoutSec 30
-        Assert ($r.StatusCode -eq 200) "/signin 链返回 $($r.StatusCode)"
-        $orgs = Invoke-RestMethod -Uri "$base/api/orgs" -WebSession $script:Session -TimeoutSec 30
-        Assert ($orgs.Count -ge 1) '登录后 /api/orgs 为空（免密会话未生效）'
-        $orgId = $orgs[0].id
-        Log "个人组织 id: $orgId（$($orgs[0].name)）"
-        $wss = Invoke-RestMethod -Uri "$base/api/orgs/$orgId/workspaces" -WebSession $script:Session -TimeoutSec 30
-        Assert ($wss.Count -ge 1) '组织下没有工作区'
-        $wsId = $wss[0].id
-        $headers = @{ 'X-Requested-With' = 'XMLHttpRequest' }
-        $docId = Invoke-RestMethod -Uri "$base/api/workspaces/$wsId/docs" -Method Post -WebSession $script:Session `
-            -Headers $headers -ContentType 'application/json' -Body '{"name":"演示文档"}' -TimeoutSec 30
+        $jar = Join-Path $ArtifactDir 'cookies.txt'
+        $script:Jar = $jar
+        # /signin：MinimalLogin 自动建会话并跳回个人工作区首页（curl 存 cookie jar）
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -c $jar -b $jar -o NUL -w '%{http_code}' "$base/signin"
+        Assert ($code -eq '200') "/signin 链最终返回 $code"
+        $orgs = CurlJson "$base/api/orgs" $jar
+        Assert (@($orgs).Count -ge 1) '登录后 /api/orgs 为空（免密会话未生效）'
+        $orgId = @($orgs)[0].id
+        Log "个人组织 id: $orgId（$(@($orgs)[0].name)）"
+        $wss = CurlJson "$base/api/orgs/$orgId/workspaces" $jar
+        Assert (@($wss).Count -ge 1) '组织下没有工作区'
+        $wsId = @($wss)[0].id
+        $mkDoc = Join-Path $ArtifactDir 'mkdoc.json'
+        Write-Utf8NoBom $mkDoc '{"name":"演示文档"}'
+        $docId = CurlJson "$base/api/workspaces/$wsId/docs" $jar 'POST' $mkDoc
         Assert (-not [string]::IsNullOrEmpty($docId)) '建文档未返回 docId'
         $script:DocId = $docId
         Log "文档已建: $docId"
-        $apply = @'
-[["AddTable","Orders",[{"id":"Product","label":"品名","type":"Text"},{"id":"Quantity","label":"数量","type":"Numeric"},{"id":"Price","label":"单价","type":"Numeric"},{"id":"Amount","label":"金额","type":"Numeric","isFormula":true,"formula":"$Quantity * $Price"}]],["BulkAddRecord","Orders",[null,null],{"Product":["苹果","香蕉"],"Quantity":[3,5],"Price":[2.5,4]}]]
-'@
-        $null = Invoke-RestMethod -Uri "$base/api/docs/$docId/apply" -Method Post -WebSession $script:Session `
-            -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($apply)) -TimeoutSec 60
-        $data = Invoke-RestMethod -Uri "$base/api/docs/$docId/tables/Orders/data" -WebSession $script:Session -TimeoutSec 30
+        $applyFile = Join-Path $ArtifactDir 'apply.json'
+        Write-Utf8NoBom $applyFile '[["AddTable","Orders",[{"id":"Product","label":"品名","type":"Text"},{"id":"Quantity","label":"数量","type":"Numeric"},{"id":"Price","label":"单价","type":"Numeric"},{"id":"Amount","label":"金额","type":"Numeric","isFormula":true,"formula":"$Quantity * $Price"}]],["BulkAddRecord","Orders",[null,null],{"Product":["苹果","香蕉"],"Quantity":[3,5],"Price":[2.5,4]}]]'
+        $null = CurlJson "$base/api/docs/$docId/apply" $jar 'POST' $applyFile
+        $data = CurlJson "$base/api/docs/$docId/tables/Orders/data" $jar
         $amounts = @($data.Amount)
         Log "公式列 Amount 读回: $($amounts -join ', ')"
         Assert ($amounts.Count -eq 2 -and [double]$amounts[0] -eq 7.5 -and [double]$amounts[1] -eq 20) '公式计算结果不对（期望 7.5 与 20）'
@@ -135,14 +151,18 @@ try {
 
     Step '页面断言：落地页/文档页中文与零原厂域名' {
         $base = "http://127.0.0.1:$Port"
-        $landing = Invoke-WebRequest -Uri "$base/" -TimeoutSec 30
-        $landing.Content | Out-File -FilePath (Join-Path $ArtifactDir 'landing-page.html') -Encoding UTF8
-        Assert ($landing.Content -notmatch '(?i)getgrist') '落地页 HTML 含 getgrist'
-        $doc = Invoke-WebRequest -Uri "$base/doc/$($script:DocId)" -WebSession $script:Session -TimeoutSec 30
-        Assert ($doc.StatusCode -eq 200) "文档页返回 $($doc.StatusCode)"
-        $doc.Content | Out-File -FilePath (Join-Path $ArtifactDir 'doc-page.html') -Encoding UTF8
-        Assert ($doc.Content -match '数据表格工作台') '文档页 HTML 不含产品名（标题后缀未生效）'
-        Assert ($doc.Content -notmatch '(?i)getgrist') '文档页 HTML 含 getgrist'
+        $jar = $script:Jar
+        $landingFile = Join-Path $ArtifactDir 'landing-page.html'
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -o $landingFile -w '%{http_code}' "$base/"
+        Assert ($code -eq '200') "落地页链最终返回 $code"
+        $landing = Get-Content $landingFile -Raw
+        Assert ($landing -notmatch '(?i)getgrist') '落地页 HTML 含 getgrist'
+        $docFile = Join-Path $ArtifactDir 'doc-page.html'
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -b $jar -o $docFile -w '%{http_code}' "$base/doc/$($script:DocId)"
+        Assert ($code -eq '200') "文档页返回 $code"
+        $docHtml = Get-Content $docFile -Raw
+        Assert ($docHtml -match '数据表格工作台') '文档页 HTML 不含产品名（标题后缀未生效）'
+        Assert ($docHtml -notmatch '(?i)getgrist') '文档页 HTML 含 getgrist'
         Log '页面断言通过'
     }
 

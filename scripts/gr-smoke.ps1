@@ -115,13 +115,17 @@ function Wait-MainWindow([string]$ExePath, [int]$TimeoutSec) {
 }
 
 function Wait-Http200([string]$Url, [int]$TimeoutSec) {
+    # 用 curl.exe 跟随重定向：非单机模式下 / 会先 302 到 /signin 再跳回首页，
+    # Invoke-WebRequest 在 pwsh 里对 302 直接抛错不跟随（run 8 实测）。
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $bodyFile = Join-Path $env:TEMP ('gr-http-{0}.html' -f [guid]::NewGuid().ToString('N'))
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
-        try {
-            $r = Invoke-WebRequest -Uri $Url -TimeoutSec 15 -ErrorAction Stop
-            if ($r.StatusCode -eq 200) { return $r }
-        } catch { Log "等待 $Url : $($_.Exception.Message)" }
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -o $bodyFile -w '%{http_code}' $Url 2>$null
+        if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
+            return [pscustomobject]@{ StatusCode = 200; Content = (Get-Content $bodyFile -Raw) }
+        }
+        Log "等待 $Url : curl http=$code exit=$LASTEXITCODE"
     }
     return $null
 }
