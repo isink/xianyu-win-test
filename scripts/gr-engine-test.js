@@ -31,8 +31,10 @@ copytree('${tmpDir}', '${destDir}')`);
 }
 
 (async () => {
+  const cacheDir = path.join(PYODIDE_DIR, "_build", "cache");
+  fs.mkdirSync(cacheDir, { recursive: true });
   const pyodide = await loadPyodide({
-    packageCacheDir: fs.realpathSync(path.join(PYODIDE_DIR, "_build", "cache")),
+    packageCacheDir: fs.realpathSync(cacheDir),
   });
   pyodide.setStderr({ batched: (d) => console.error("[py]", d) });
 

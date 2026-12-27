@@ -141,6 +141,12 @@ jobs:
           $global:LASTEXITCODE = 0
           Assert-Path (Join-Path $app 'sandbox\pyodide\_build\packages')
           Assert-Path (Join-Path $app 'sandbox\pyodide\worker\node_modules\pyodide')
+          # 空目录占位：_build/cache 是 setup.sh 建的空目录，安装包与工件传输都会丢
+          # 空目录，而公式引擎 pipe.js 对它做 realpathSync——缺了它买家机公式全灭，
+          # 放一个 .keep 文件把目录钉进所有载体
+          $cacheDir = Join-Path $app 'sandbox\pyodide\_build\cache'
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+          New-Item -ItemType File -Force -Path (Join-Path $cacheDir '.keep') | Out-Null
           # 随包 Node 运行时
           $nodeExe = (Get-Command node).Source
           Copy-Item $nodeExe (Join-Path $app 'node.exe') -Force
