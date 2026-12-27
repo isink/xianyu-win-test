@@ -13,7 +13,11 @@ const demoUrl = process.argv[6];
 
 const emit = (sock, ...args) =>
     new Promise((resolve, reject) => {
-        const to = setTimeout(() => reject(new Error('emit timeout: ' + args[0])), 30000);
+        let timeoutMs = 30000;
+        if (typeof args[args.length - 1] === 'object' && args[args.length - 1] && args[args.length - 1].__timeoutMs) {
+            timeoutMs = args.pop().__timeoutMs;
+        }
+        const to = setTimeout(() => reject(new Error('emit timeout: ' + args[0])), timeoutMs);
         sock.emit(...args, (res) => {
             clearTimeout(to);
             resolve(res);
@@ -53,7 +57,19 @@ function monitorBase(extra) {
     });
     console.log('socket connected');
 
-    const needSetup = await emit(socket, 'needSetup');
+    // 服务端在连接回调里异步注册 handler，刚启动时 emit 可能早于注册被丢弃
+    // （云机首启忙于建库迁移时实测丢过）——needSetup 带重试直到应答。
+    let needSetup;
+    for (let i = 0; i < 24; i++) {
+        try {
+            needSetup = await emit(socket, 'needSetup', { __timeoutMs: 8000 });
+            break;
+        } catch (e) {
+            console.log(`needSetup 第 ${i + 1} 次未应答，重试…`);
+            await sleep(4000);
+        }
+    }
+    if (needSetup === undefined) throw new Error('needSetup 始终无应答');
     console.log('needSetup =', needSetup);
     if (needSetup) {
         const res = await emit(socket, 'setup', username, password);
