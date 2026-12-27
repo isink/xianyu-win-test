@@ -182,6 +182,21 @@ index 0000000..ed40618
 +    'attributes' => [],
 +
 +];
+diff --git a/packages/Webkul/Activity/src/Repositories/ActivityRepository.php b/packages/Webkul/Activity/src/Repositories/ActivityRepository.php
+index 1c0ce46..619d0f7 100755
+--- a/packages/Webkul/Activity/src/Repositories/ActivityRepository.php
++++ b/packages/Webkul/Activity/src/Repositories/ActivityRepository.php
+@@ -117,7 +117,9 @@ public function getActivities($dateRange)
+             'activities.schedule_to as end',
+             'users.name as user_name',
+         )
+-            ->addSelect(\DB::raw('IF('.$tablePrefix.'activities.is_done, "done", "") as class'))
++            ->addSelect(\DB::raw(\DB::getDriverName() === 'sqlite'
++                ? 'CASE WHEN '.$tablePrefix.'activities.is_done THEN \'done\' ELSE \'\' END as class'
++                : 'IF('.$tablePrefix.'activities.is_done, "done", "") as class'))
+             ->leftJoin('activity_participants', 'activities.id', '=', 'activity_participants.activity_id')
+             ->leftJoin('users', 'activities.user_id', '=', 'users.id')
+             ->whereIn('type', ['call', 'meeting', 'lunch'])
 diff --git a/packages/Webkul/Admin/src/Config/core_config.php b/packages/Webkul/Admin/src/Config/core_config.php
 index 8e9eff0..fcc09a7 100644
 --- a/packages/Webkul/Admin/src/Config/core_config.php
@@ -303,6 +318,67 @@ index 23dfc04..843af3d 100644
 -    'contact_url' => 'https://krayincrm.com/contact',
 +    'contact_url' => '',
  ];
+diff --git a/packages/Webkul/Admin/src/DataGrids/Lead/LeadDataGrid.php b/packages/Webkul/Admin/src/DataGrids/Lead/LeadDataGrid.php
+index 12ddbd9..d7e39a1 100644
+--- a/packages/Webkul/Admin/src/DataGrids/Lead/LeadDataGrid.php
++++ b/packages/Webkul/Admin/src/DataGrids/Lead/LeadDataGrid.php
+@@ -72,7 +72,9 @@ public function prepareQueryBuilder(): Builder
+                 'tags.name as tag_name',
+                 'lead_pipelines.rotten_days as pipeline_rotten_days',
+                 'lead_pipeline_stages.code as stage_code',
+-                DB::raw('CASE WHEN DATEDIFF(NOW(),'.$tablePrefix.'leads.created_at) >='.$tablePrefix.'lead_pipelines.rotten_days THEN 1 ELSE 0 END as rotten_lead'),
++                DB::raw(DB::getDriverName() === 'sqlite'
++                    ? 'CASE WHEN CAST(julianday(\'now\') - julianday('.$tablePrefix.'leads.created_at) AS INTEGER) >= '.$tablePrefix.'lead_pipelines.rotten_days THEN 1 ELSE 0 END as rotten_lead'
++                    : 'CASE WHEN DATEDIFF(NOW(),'.$tablePrefix.'leads.created_at) >= '.$tablePrefix.'lead_pipelines.rotten_days THEN 1 ELSE 0 END as rotten_lead'),
+             )
+             ->leftJoin('users', 'leads.user_id', '=', 'users.id')
+             ->leftJoin('persons', 'leads.person_id', '=', 'persons.id')
+@@ -126,7 +128,9 @@ public function prepareQueryBuilder(): Builder
+         $this->addFilter('tag_name', 'tags.name');
+         $this->addFilter('expected_close_date', 'leads.expected_close_date');
+         $this->addFilter('created_at', 'leads.created_at');
+-        $this->addFilter('rotten_lead', DB::raw('DATEDIFF(NOW(), '.$tablePrefix.'leads.created_at) >= '.$tablePrefix.'lead_pipelines.rotten_days'));
++        $this->addFilter('rotten_lead', DB::raw(DB::getDriverName() === 'sqlite'
++            ? 'CAST(julianday(\'now\') - julianday('.$tablePrefix.'leads.created_at) AS INTEGER) >= '.$tablePrefix.'lead_pipelines.rotten_days'
++            : 'DATEDIFF(NOW(), '.$tablePrefix.'leads.created_at) >= '.$tablePrefix.'lead_pipelines.rotten_days'));
+ 
+         return $queryBuilder;
+     }
+diff --git a/packages/Webkul/Admin/src/DataGrids/Quote/QuoteDataGrid.php b/packages/Webkul/Admin/src/DataGrids/Quote/QuoteDataGrid.php
+index 8671def..b59276f 100644
+--- a/packages/Webkul/Admin/src/DataGrids/Quote/QuoteDataGrid.php
++++ b/packages/Webkul/Admin/src/DataGrids/Quote/QuoteDataGrid.php
+@@ -48,7 +48,14 @@ public function prepareQueryBuilder(): Builder
+         $this->addFilter('expired_at', 'quotes.expired_at');
+         $this->addFilter('created_at', 'quotes.created_at');
+ 
+-        if (request()->input('expired_quotes.in') == 1) {
++        if (DB::getDriverName() === 'sqlite') {
++            // SQLite 无 DATEDIFF/NOW()；按到期日与今天比较实现同一筛选语义
++            if (request()->input('expired_quotes.in') == 1) {
++                $this->addFilter('expired_quotes', DB::raw('date('.$tablePrefix.'quotes.expired_at) <= date(\'now\')'));
++            } else {
++                $this->addFilter('expired_quotes', DB::raw('date('.$tablePrefix.'quotes.expired_at) > date(\'now\')'));
++            }
++        } elseif (request()->input('expired_quotes.in') == 1) {
+             $this->addFilter('expired_quotes', DB::raw('DATEDIFF(NOW(), '.$tablePrefix.'quotes.expired_at) >= '.$tablePrefix.'NOW()'));
+         } else {
+             $this->addFilter('expired_quotes', DB::raw('DATEDIFF(NOW(), '.$tablePrefix.'quotes.expired_at) < '.$tablePrefix.'NOW()'));
+diff --git a/packages/Webkul/Admin/src/DataGrids/Settings/UserDataGrid.php b/packages/Webkul/Admin/src/DataGrids/Settings/UserDataGrid.php
+index 4a7a92e..2dd1707 100644
+--- a/packages/Webkul/Admin/src/DataGrids/Settings/UserDataGrid.php
++++ b/packages/Webkul/Admin/src/DataGrids/Settings/UserDataGrid.php
+@@ -32,7 +32,9 @@ public function prepareQueryBuilder(): Builder
+                 'users.image',
+                 'users.status',
+                 'users.created_at',
+-                DB::raw('GROUP_CONCAT(DISTINCT '.$tablePrefix.'groups.name ORDER BY '.$tablePrefix.'groups.name SEPARATOR \', \') as group_name')
++                DB::raw(DB::getDriverName() === 'sqlite'
++                    ? 'GROUP_CONCAT('.$tablePrefix.'groups.name, \', \') as group_name'
++                    : 'GROUP_CONCAT(DISTINCT '.$tablePrefix.'groups.name ORDER BY '.$tablePrefix.'groups.name SEPARATOR \', \') as group_name')
+             )
+             ->leftJoin('user_groups', 'users.id', '=', 'user_groups.user_id')
+             ->leftJoin('groups', 'user_groups.group_id', '=', 'groups.id')
 diff --git a/packages/Webkul/Admin/src/Resources/assets/images/dark-logo.svg b/packages/Webkul/Admin/src/Resources/assets/images/dark-logo.svg
 index 47f0509..ef85c15 100644
 --- a/packages/Webkul/Admin/src/Resources/assets/images/dark-logo.svg
@@ -569,6 +645,38 @@ index d6a5b65..3b036b8 100644
      }
  
      /**
+diff --git a/packages/Webkul/DataGrid/src/DataGrid.php b/packages/Webkul/DataGrid/src/DataGrid.php
+index a627f13..7d13f40 100644
+--- a/packages/Webkul/DataGrid/src/DataGrid.php
++++ b/packages/Webkul/DataGrid/src/DataGrid.php
+@@ -384,7 +384,26 @@ protected function processRequestedSorting($requestedSort)
+             $this->sortColumn = $this->primaryColumn;
+         }
+ 
+-        return $this->queryBuilder->orderBy($requestedSort['column'] ?? $this->sortColumn, $requestedSort['order'] ?? $this->sortOrder);
++        $column = $requestedSort['column'] ?? $this->sortColumn;
++
++        /**
++         * SQLite 对未限定表名的排序列在多表 join 时会报 ambiguous column
++         * （MySQL 靠 select 输出列解析，无此问题）。主键排序时补主表名，
++         * 其余排序列均为 select 别名，保持原样。
++         */
++        if ($column === $this->primaryColumn && ! str_contains($column, '.')) {
++            $baseQuery = method_exists($this->queryBuilder, 'getQuery')
++                ? $this->queryBuilder->getQuery()
++                : $this->queryBuilder;
++
++            $from = $baseQuery->from ?? null;
++
++            if ($from) {
++                $column = $from.'.'.$column;
++            }
++        }
++
++        return $this->queryBuilder->orderBy($column, $requestedSort['order'] ?? $this->sortOrder);
+     }
+ 
+     /**
 diff --git a/packages/Webkul/GoogleContact/src/Resources/lang/zh_CN/app.php b/packages/Webkul/GoogleContact/src/Resources/lang/zh_CN/app.php
 new file mode 100644
 index 0000000..4a3b0ca
@@ -777,6 +885,21 @@ index 4df62f5..a628afa 100644
              $table->dropColumn('lead_stage_id');
          });
      }
+diff --git a/packages/Webkul/Lead/src/Repositories/LeadRepository.php b/packages/Webkul/Lead/src/Repositories/LeadRepository.php
+index dbf5780..19c57f3 100755
+--- a/packages/Webkul/Lead/src/Repositories/LeadRepository.php
++++ b/packages/Webkul/Lead/src/Repositories/LeadRepository.php
+@@ -88,7 +88,9 @@ public function getLeadsQuery($pipelineId, $pipelineStageId, $term, $createdAtRa
+                 'lead_pipeline_stages.name as status',
+                 'lead_pipeline_stages.id as lead_pipeline_stage_id'
+             )
+-                ->addSelect(DB::raw('DATEDIFF('.DB::getTablePrefix().'leads.created_at + INTERVAL lead_pipelines.rotten_days DAY, now()) as rotten_days'))
++                ->addSelect(DB::raw(\DB::getDriverName() === 'sqlite'
++                    ? 'CAST(julianday(datetime('.\DB::getTablePrefix().'leads.created_at, \'+\' || lead_pipelines.rotten_days || \' days\')) - julianday(\'now\') AS INTEGER) as rotten_days'
++                    : 'DATEDIFF('.\DB::getTablePrefix().'leads.created_at + INTERVAL lead_pipelines.rotten_days DAY, now()) as rotten_days'))
+                 ->leftJoin('persons', 'leads.person_id', '=', 'persons.id')
+                 ->leftJoin('lead_pipelines', 'leads.lead_pipeline_id', '=', 'lead_pipelines.id')
+                 ->leftJoin('lead_pipeline_stages', 'leads.lead_pipeline_stage_id', '=', 'lead_pipeline_stages.id')
 diff --git a/public/admin/build/assets/dark-logo-Dnw3cpYj.svg b/public/admin/build/assets/dark-logo-Dnw3cpYj.svg
 index 47f0509..ef85c15 100644
 --- a/public/admin/build/assets/dark-logo-Dnw3cpYj.svg

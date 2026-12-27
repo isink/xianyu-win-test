@@ -189,6 +189,12 @@ MAIL_DOMAIN=localhost
             'person[emails][0][value]' = 'zhangwei@demo.local'; 'person[emails][0][label]' = 'work'
         }
         Log '演示数据灌入完成'
+        # 网格端点先验一遍（列表页截图靠它取数，500 会让页面空白）
+        foreach ($ep in 'contacts/persons', 'contacts/organizations', 'leads') {
+            $g = Invoke-WebRequest -Uri "$Base/admin/$ep`?pagination[page]=1&pagination[per_page]=10" -WebSession $sess -TimeoutSec 60 -Headers @{ 'X-Requested-With' = 'XMLHttpRequest' } -SkipHttpErrorCheck
+            Assert ($g.StatusCode -eq 200) "网格端点 $ep 返回 $($g.StatusCode)"
+            Log "网格端点 $ep -> 200"
+        }
     }
 
     Step '装 puppeteer-core 并逐页截图（5 张）' {

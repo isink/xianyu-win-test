@@ -292,6 +292,13 @@ try {
         Assert ($probe.person_name -eq '张伟') "联系人姓名不符: $($probe.person_name)"
         Assert ($probe.lead_title -eq '办公用品年度采购') "线索标题不符: $($probe.lead_title)"
         Log 'CRM 主线入库核对通过'
+        # 数据网格端点断言（列表页靠它取数；曾因 SQLite 排序列歧义/MySQL 函数 500，逐个验）
+        foreach ($ep in 'contacts/persons', 'contacts/organizations', 'leads', 'products', 'quotes', 'settings/users') {
+            $g = Invoke-WebRequest -Uri "$base/admin/$ep`?pagination[page]=1&pagination[per_page]=10" -WebSession $sess -TimeoutSec 30 -Headers @{ 'X-Requested-With' = 'XMLHttpRequest' } -SkipHttpErrorCheck
+            Assert ($g.StatusCode -eq 200) "网格端点 $ep 返回 $($g.StatusCode)"
+            Log "网格端点 $ep -> 200"
+        }
+        Log '数据网格端点断言通过'
     }
 
     Step '等 WebView 导航完成并截图' {
