@@ -45,7 +45,7 @@ function Wait-Http200([string]$Url, [int]$TimeoutSec) {
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
         # 必须带 cookie jar：/ → /signin 建会话 → 跳回首页，无 jar 会重定向成环
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -c $jarFile -b $jarFile -o $bodyFile -w '%{http_code}' $Url 2>$null
+        $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 15 -c $jarFile -b $jarFile -o $bodyFile -w '%{http_code}' $Url 2>$null
         if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
             return [pscustomobject]@{ StatusCode = 200; Content = (Get-Content $bodyFile -Raw) }
         }
@@ -54,7 +54,7 @@ function Wait-Http200([string]$Url, [int]$TimeoutSec) {
     return $null
 }
 function CurlJson([string]$Url, [string]$Jar, [string]$Method = 'GET', [string]$BodyFile = '') {
-    $args = @('-s', '-b', $Jar, '-c', $Jar, '--max-time', '60')
+    $args = @('--noproxy', '*', '-s', '-b', $Jar, '-c', $Jar, '--max-time', '60')
     if ($Method -ne 'GET') {
         $args += @('-X', $Method, '-H', 'Content-Type: application/json', '-H', 'X-Requested-With: XMLHttpRequest')
     }
@@ -126,7 +126,7 @@ try {
         $jar = Join-Path $ArtifactDir 'cookies.txt'
         $script:Jar = $jar
         # /signin：MinimalLogin 自动建会话并跳回个人工作区首页（curl 存 cookie jar）
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -c $jar -b $jar -o NUL -w '%{http_code}' "$base/signin"
+        $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 30 -c $jar -b $jar -o NUL -w '%{http_code}' "$base/signin"
         Assert ($code -eq '200') "/signin 链最终返回 $code"
         $orgs = CurlJson "$base/api/orgs" $jar
         Assert (@($orgs).Count -ge 1) '登录后 /api/orgs 为空（免密会话未生效）'
@@ -155,12 +155,12 @@ try {
         $base = "http://127.0.0.1:$Port"
         $jar = $script:Jar
         $landingFile = Join-Path $ArtifactDir 'landing-page.html'
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -b $jar -o $landingFile -w '%{http_code}' "$base/"
+        $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 30 -b $jar -o $landingFile -w '%{http_code}' "$base/"
         Assert ($code -eq '200') "落地页链最终返回 $code"
         $landing = Get-Content $landingFile -Raw
         Assert ($landing -notmatch '(?i)getgrist') '落地页 HTML 含 getgrist'
         $docFile = Join-Path $ArtifactDir 'doc-page.html'
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -b $jar -o $docFile -w '%{http_code}' "$base/doc/$($script:DocId)"
+        $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 30 -b $jar -o $docFile -w '%{http_code}' "$base/doc/$($script:DocId)"
         Assert ($code -eq '200') "文档页返回 $code"
         $docHtml = Get-Content $docFile -Raw
         Assert ($docHtml -match '数据表格工作台') '文档页 HTML 不含产品名（标题后缀未生效）'

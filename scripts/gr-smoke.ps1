@@ -123,7 +123,7 @@ function Wait-Http200([string]$Url, [int]$TimeoutSec) {
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
         # 必须带 cookie jar：/ → /signin 建会话 → 跳回首页，无 jar 会重定向成环（curl exit 47）
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -c $jarFile -b $jarFile -o $bodyFile -w '%{http_code}' $Url 2>$null
+        $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 15 -c $jarFile -b $jarFile -o $bodyFile -w '%{http_code}' $Url 2>$null
         if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
             return [pscustomobject]@{ StatusCode = 200; Content = (Get-Content $bodyFile -Raw) }
         }
@@ -183,6 +183,14 @@ try {
         $base = "http://127.0.0.1:$($script:Port)"
         $script:Base = $base
         $page = Wait-Http200 "$base/" 180
+        if ($null -eq $page) {
+            try {
+                Log '诊断：重定向链与代理环境变量如下'
+                $chain = & curl.exe --noproxy '*' -s -L --max-redirs 10 --max-time 20 -o NUL -D - "$base/" 2>&1 | Out-String
+                ($chain -split "`n") | ForEach-Object { if ($_ -match 'HTTP/|ocation') { Log "chain: $($_.Trim())" } }
+                Get-ChildItem env: | Where-Object { $_.Name -match '(?i)proxy' } | ForEach-Object { Log "env: $($_.Name)=$($_.Value)" }
+            } catch { Log "诊断失败: $($_.Exception.Message)" }
+        }
         Assert ($null -ne $page) '落地页未在 180 秒内返回 200'
         $page.Content | Out-File -FilePath (Join-Path $ArtifactDir 'landing-page.html') -Encoding UTF8
         Assert ($page.Content -notmatch '(?i)getgrist|support\.getgrist') '落地页 HTML 里仍有原厂支持域名'
