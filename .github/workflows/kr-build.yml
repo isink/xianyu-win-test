@@ -116,12 +116,23 @@ jobs:
           }
           '随包 PHP 8.4 模块断言通过'
 
-      - name: 上传应用目录产物（供 screenshots job）
+      - name: 应用目录打包为单文件 zip（store）并上传产物（供 screenshots job）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # 单文件 zip：目录产物含约 4 万个小文件，download-artifact 解压屡次失败；
+          # 打成一个 store zip 后下载/解压都稳定。壳资源也复用这同一份 zip。
+          tar.exe -a --options zip:compression=store -cf 'kr-work\kr-app.zip' -C 'kr-work\app' .
+          if ($LASTEXITCODE -ne 0) { throw "tar 打包应用目录失败，退出码 $LASTEXITCODE" }
+          $zip = Get-Item 'kr-work\kr-app.zip'
+          "kr-app.zip 大小: $($zip.Length) 字节"
+          if ($zip.Length -lt 50MB) { throw 'kr-app.zip 异常偏小' }
+
+      - name: 上传应用 zip 产物
         uses: actions/upload-artifact@v4
         with:
-          name: kr-app
-          path: kr-work/app
-          include-hidden-files: true
+          name: kr-app-zip
+          path: kr-work/kr-app.zip
           retention-days: 3
 
       - name: 应用目录打包成单文件 zip 放入壳资源并 Tauri 构建（NSIS）
@@ -130,14 +141,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           # 单文件 zip 资源：vendor 里有超长文件名（google apiclient-services），
-          # 整树文件资源会撞 NSIS 的 260 字符路径上限；zip 用 store 模式（不压缩，
-          # NSIS 的 LZMA 会再压一次），壳首启时用系统 tar.exe 解压。
-          tar.exe -a --options zip:compression=store -cf 'src-tauri\resources\kr-app.zip' -C '..\kr-work\app' .
-          if ($LASTEXITCODE -ne 0) { throw "tar 打包应用目录失败，退出码 $LASTEXITCODE" }
+          # 整树文件资源会撞 NSIS 的 260 字符路径上限；zip 为 store 模式（不压缩，
+          # NSIS 的 LZMA 会再压一次），壳首启时经数据根目录中转、用相对参数 tar 解压。
+          Copy-Item '..\kr-work\kr-app.zip' 'src-tauri\resources\kr-app.zip' -Force
           Copy-Item '..\kr-work\app\app-version.txt' 'src-tauri\resources\kr-app-version.txt' -Force
-          $zip = Get-Item 'src-tauri\resources\kr-app.zip'
-          "kr-app.zip 大小: $($zip.Length) 字节"
-          if ($zip.Length -lt 50MB) { throw 'kr-app.zip 异常偏小' }
           if (-not (Test-Path 'src-tauri\resources\kr-app-version.txt')) { throw '资源缺版本文件' }
           npm install --no-fund --no-audit
           if ($LASTEXITCODE -ne 0) { throw 'npm install 失败' }
@@ -171,11 +178,22 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 下载应用目录产物
+      - name: 下载应用 zip 产物并解压
         uses: actions/download-artifact@v4
         with:
-          name: kr-app
-          path: artifacts-in/kr-app
+          name: kr-app-zip
+          path: artifacts-in
+
+      - name: 解压应用 zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'artifacts-in\kr-app' | Out-Null
+          tar.exe -xf 'artifacts-in\kr-app.zip' -C 'artifacts-in\kr-app'
+          if ($LASTEXITCODE -ne 0) { throw "解压 kr-app.zip 失败，退出码 $LASTEXITCODE" }
+          if (-not (Test-Path 'artifacts-in\kr-app\artisan')) { throw '解压后缺 artisan' }
+          if (-not (Test-Path 'artifacts-in\kr-app\php\php.exe')) { throw '解压后缺 php.exe' }
+          '应用 zip 解压通过'
 
       - name: 预装 + 演示数据 + puppeteer 截图
         shell: pwsh
