@@ -96,7 +96,7 @@ try {
         $args = Get-PhpArgs
         $dbPath = Join-Path $ConfigDir 'db\solidinvoice.db'
         $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite',
-                   "--database-name=$dbPath",
+                   "--database-name=$($dbPath -replace '\\', '/')",
                    '--admin-email=admin@test.local', "--admin-password=$($script:Pw)", '--locale=zh_CN',
                    "--application-url=$Base", '--disable-telemetry', '--no-interaction')
         Push-Location $AppDir
