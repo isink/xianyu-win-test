@@ -1,0 +1,11 @@
+{
+  "name": "zaixian-jiankong-shell",
+  "version": "2.5.13",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

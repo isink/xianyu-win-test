@@ -1,0 +1,1431 @@
+diff --git a/index.html b/index.html
+index 87aa606..4049642 100644
+--- a/index.html
++++ b/index.html
+@@ -1,5 +1,5 @@
+ <!DOCTYPE html>
+-<html lang="en">
++<html lang="zh-CN">
+ <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+@@ -7,8 +7,8 @@
+     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+     <link rel="manifest" href="/manifest.json" />
+     <meta name="theme-color" id="theme-color" content="" />
+-    <meta name="description" content="Uptime Kuma monitoring tool" />
+-    <title>Uptime Kuma</title>
++    <meta name="description" content="网站可用性监控工作台：网站与服务在线状态监控，宕机自动提醒，数据只保存在本机" />
++    <title>网站可用性监控工作台</title>
+     <style>
+         .noscript-message {
+             font-size: 20px;
+diff --git a/public/icon.svg b/public/icon.svg
+index c421791..83841c6 100644
+--- a/public/icon.svg
++++ b/public/icon.svg
+@@ -1,9 +1,12 @@
+-<svg width="640" height="640" viewBox="0 0 640 640" xml:space="preserve" xmlns="http://www.w3.org/2000/svg">
+-<g transform="matrix(1 0 0 1 320 320)">
+-<linearGradient id="S3" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1 0 0 1 -319.99875 -320.0001577393)"  x1="259.78" y1="261.15" x2="463.85" y2="456.49">
+-<stop stop-color="#5CDD8B"/>
+-<stop offset="1" stop-color="#86E6A9"/>
++<svg width="640" height="640" viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg">
++<defs>
++<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
++<stop offset="0" stop-color="#235cd6"/>
++<stop offset="1" stop-color="#10348c"/>
+ </linearGradient>
+-<path style="stroke: rgb(242,242,242); stroke-opacity: 0.51; stroke-width: 200; stroke-dasharray: none; stroke-linecap: butt; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: url(#S3); fill-rule: nonzero; opacity: 1;"  transform=" translate(0, 0)" d="M 170.40125 -84.36016 C 224.09125 38.37984 224.09125 115.33984 170.40125 146.49984 C 89.85125000000001 193.23984000000002 -120.03875 207.48984000000002 -180.45875 135.63984 C -220.73875 87.73983999999999 -220.73875 14.399839999999998 -180.45875 -84.36016000000001 C -139.49875 -151.82016 -81.28875000000001 -185.55016 -5.828750000000014 -185.55016 C 69.64124999999999 -185.55016 128.38125 -151.82016000000002 170.40124999999998 -84.36016000000001 z" stroke-linecap="round" />
+-</g>
++</defs>
++<rect x="8" y="8" width="624" height="624" rx="150" fill="url(#bg)"/>
++<polyline points="70,350 215,350 265,235 330,440 380,350 570,350" fill="none" stroke="#ffffff" stroke-width="44" stroke-linejoin="round" stroke-linecap="round"/>
++<circle cx="330" cy="235" r="34" fill="#ff961e"/>
++<circle cx="330" cy="235" r="15" fill="#ffffff"/>
+ </svg>
+diff --git a/public/manifest.json b/public/manifest.json
+index faf3f70..1ab33c2 100644
+--- a/public/manifest.json
++++ b/public/manifest.json
+@@ -1,7 +1,7 @@
+ {
+-    "name": "Uptime Kuma",
+-    "short_name": "Uptime Kuma",
+-    "description": "An easy-to-use self-hosted monitoring tool.",
++    "name": "网站可用性监控工作台",
++    "short_name": "网站可用性监控工作台",
++    "description": "网站与服务在线状态监控，宕机自动提醒。",
+     "theme_color": "#5cdd8b",
+     "start_url": "/",
+     "background_color": "#fff",
+@@ -85,4 +85,4 @@
+             ]
+         }
+     ]
+-}
++}
+\ No newline at end of file
+diff --git a/server/check-version.js b/server/check-version.js
+index 79dfa10..3e98e84 100644
+--- a/server/check-version.js
++++ b/server/check-version.js
+@@ -13,6 +13,10 @@ const UPDATE_CHECKER_LATEST_VERSION_URL = "https://uptime.kuma.pet/version";
+ let interval;
+ 
+ exports.startInterval = () => {
++    // 本地工作台版：不向外查询新版本（已禁用版本检查外联）
++    return;
++    // eslint-disable-next-line no-unreachable
++    const _disabled = () => {
+     let check = async () => {
+         if ((await setting("checkUpdate")) === false) {
+             return;
+@@ -47,6 +51,8 @@ exports.startInterval = () => {
+ 
+     check();
+     interval = setInterval(check, UPDATE_CHECKER_INTERVAL_MS);
++    };
++    _disabled();
+ };
+ 
+ /**
+diff --git a/server/database.js b/server/database.js
+index 13b4774..92b9cfa 100644
+--- a/server/database.js
++++ b/server/database.js
+@@ -496,7 +496,7 @@ class Database {
+      * @returns {Promise<void>}
+      */
+     static async patch(port = undefined, hostname = undefined) {
+-        // Still need to keep this for old versions of Uptime Kuma
++        // Still need to keep this for old versions of 网站可用性监控工作台
+         if (Database.dbConfig.type === "sqlite") {
+             await this.patchSqlite();
+         }
+@@ -525,7 +525,7 @@ class Database {
+             // Allow missing patch files for downgrade or testing pr.
+             if (e.message.includes("the following files are missing:")) {
+                 log.warn("db", e.message);
+-                log.warn("db", "Database migration failed, you may be downgrading Uptime Kuma.");
++                log.warn("db", "Database migration failed, you may be downgrading 网站可用性监控工作台.");
+             } else {
+                 log.error("db", "Database migration failed");
+                 throw e;
+diff --git a/server/model/monitor.js b/server/model/monitor.js
+index 8a0028f..9bd1403 100644
+--- a/server/model/monitor.js
++++ b/server/model/monitor.js
+@@ -1027,7 +1027,7 @@ class Monitor extends BeanModel {
+                     ) {
+                         log.warn(
+                             "domain_expiry",
+-                            `Domain expiry unsupported for '.${error.meta.publicSuffix}' because it lacks an RDAP endpoint in the IANA database. This isn’t an Uptime Kuma bug, a limitation of your registry. If an RDAP server exists, ask your registrar politely to submit it to IANA so expiry checks can work.`
++                            `Domain expiry unsupported for '.${error.meta.publicSuffix}' because it lacks an RDAP endpoint in the IANA database. This isn’t an 网站可用性监控工作台 bug, a limitation of your registry. If an RDAP server exists, ask your registrar politely to submit it to IANA so expiry checks can work.`
+                         );
+                     }
+                 }
+diff --git a/server/model/status_page.js b/server/model/status_page.js
+index 66728d3..0ea7fea 100644
+--- a/server/model/status_page.js
++++ b/server/model/status_page.js
+@@ -80,7 +80,7 @@ class StatusPage extends BeanModel {
+         const { incidents, heartbeats, statusDescription } = await StatusPage.getRSSPageData(statusPage);
+ 
+         // Use custom RSS title if set, otherwise fall back to status page title
+-        let feedTitle = "Uptime Kuma RSS Feed";
++        let feedTitle = "网站可用性监控工作台 RSS Feed";
+         if (statusPage.rss_title) {
+             feedTitle = statusPage.rss_title;
+         } else if (statusPage.title) {
+diff --git a/server/monitor-types/monitor-type.js b/server/monitor-types/monitor-type.js
+index aa7b1d2..b9b6f1f 100644
+--- a/server/monitor-types/monitor-type.js
++++ b/server/monitor-types/monitor-type.js
+@@ -27,7 +27,7 @@ class MonitorType {
+      * Failure cases: Throw an error with a descriptive message.
+      * @param {Monitor} monitor Monitor to check
+      * @param {Heartbeat} heartbeat Monitor heartbeat to update
+-     * @param {UptimeKumaServer} server Uptime Kuma server
++     * @param {UptimeKumaServer} server 网站可用性监控工作台 server
+      * @returns {Promise<void>}
+      */
+     async check(monitor, heartbeat, server) {
+diff --git a/server/monitor-types/sip-options.js b/server/monitor-types/sip-options.js
+index c42af0d..b91f993 100644
+--- a/server/monitor-types/sip-options.js
++++ b/server/monitor-types/sip-options.js
+@@ -10,7 +10,7 @@ class SIPMonitorType extends MonitorType {
+      * Run the monitoring check on the given monitor
+      * @param {Monitor} monitor Monitor to check
+      * @param {Heartbeat} heartbeat Monitor heartbeat to update
+-     * @param {UptimeKumaServer} _server Uptime Kuma server
++     * @param {UptimeKumaServer} _server 网站可用性监控工作台 server
+      * @returns {Promise<void>}
+      * @throws Will throw an error if the command execution encounters any error.
+      */
+diff --git a/server/notification-providers/HaloPSA.js b/server/notification-providers/HaloPSA.js
+index abcaa80..282a0b8 100644
+--- a/server/notification-providers/HaloPSA.js
++++ b/server/notification-providers/HaloPSA.js
+@@ -38,7 +38,7 @@ class HaloPSA extends NotificationProvider {
+              * @type {object}
+              */
+             const payload = {
+-                title: "Uptime Kuma Alert",
++                title: "网站可用性监控工作台 Alert",
+                 status: status,
+                 monitor: monitorJSON?.name || "No Monitor",
+                 monitor_id: monitorJSON?.id || null,
+diff --git a/server/notification-providers/Webpush.js b/server/notification-providers/Webpush.js
+index 86b94c3..24a9462 100644
+--- a/server/notification-providers/Webpush.js
++++ b/server/notification-providers/Webpush.js
+@@ -18,7 +18,7 @@ class Webpush extends NotificationProvider {
+             webpush.setVapidDetails("https://github.com/louislam/uptime-kuma", publicVapidKey, privateVapidKey);
+ 
+             const data = JSON.stringify({
+-                title: "Uptime Kuma",
++                title: "网站可用性监控工作台",
+                 body: msg,
+             });
+ 
+diff --git a/server/notification-providers/bitrix24.js b/server/notification-providers/bitrix24.js
+index 8948401..12a7d0d 100644
+--- a/server/notification-providers/bitrix24.js
++++ b/server/notification-providers/bitrix24.js
+@@ -14,7 +14,7 @@ class Bitrix24 extends NotificationProvider {
+         try {
+             const params = {
+                 user_id: notification.bitrix24UserID,
+-                message: "[B]Uptime Kuma[/B]",
++                message: "[B]网站可用性监控工作台[/B]",
+                 "ATTACH[COLOR]": (heartbeatJSON ?? {})["status"] === UP ? "#b73419" : "#67b518",
+                 "ATTACH[BLOCKS][0][MESSAGE]": msg,
+             };
+diff --git a/server/notification-providers/brevo.js b/server/notification-providers/brevo.js
+index 65a7bfd..614930d 100644
+--- a/server/notification-providers/brevo.js
++++ b/server/notification-providers/brevo.js
+@@ -25,10 +25,10 @@ class Brevo extends NotificationProvider {
+             let data = {
+                 sender: {
+                     email: notification.brevoFromEmail.trim(),
+-                    name: notification.brevoFromName || "Uptime Kuma",
++                    name: notification.brevoFromName || "网站可用性监控工作台",
+                 },
+                 to: to,
+-                subject: notification.brevoSubject || "Notification from Your Uptime Kuma",
++                subject: notification.brevoSubject || "Notification from Your 网站可用性监控工作台",
+                 htmlContent: `<html><head></head><body><p>${msg.replace(/\n/g, "<br>")}</p></body></html>`,
+             };
+ 
+diff --git a/server/notification-providers/discord.js b/server/notification-providers/discord.js
+index c6fb8b3..ca2f5f7 100644
+--- a/server/notification-providers/discord.js
++++ b/server/notification-providers/discord.js
+@@ -19,7 +19,7 @@ class Discord extends NotificationProvider {
+ 
+         try {
+             let config = this.getAxiosConfigWithProxy({});
+-            const discordDisplayName = notification.discordUsername || "Uptime Kuma";
++            const discordDisplayName = notification.discordUsername || "网站可用性监控工作台";
+             const webhookUrl = new URL(notification.discordWebhookUrl);
+             if (notification.discordChannelType === "postToThread") {
+                 webhookUrl.searchParams.append("thread_id", notification.threadId);
+diff --git a/server/notification-providers/flashduty.js b/server/notification-providers/flashduty.js
+index 6a72387..2bd361c 100644
+--- a/server/notification-providers/flashduty.js
++++ b/server/notification-providers/flashduty.js
+@@ -13,7 +13,7 @@ class FlashDuty extends NotificationProvider {
+     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+         try {
+             if (heartbeatJSON == null) {
+-                const title = "Uptime Kuma Alert";
++                const title = "网站可用性监控工作台 Alert";
+                 const monitor = {
+                     type: "ping",
+                     url: msg,
+@@ -23,13 +23,13 @@ class FlashDuty extends NotificationProvider {
+             }
+ 
+             if (heartbeatJSON.status === UP) {
+-                const title = "Uptime Kuma Monitor ✅ Up";
++                const title = "网站可用性监控工作台 Monitor ✅ Up";
+ 
+                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "Ok");
+             }
+ 
+             if (heartbeatJSON.status === DOWN) {
+-                const title = "Uptime Kuma Monitor 🔴 Down";
++                const title = "网站可用性监控工作台 Monitor 🔴 Down";
+                 return this.postNotification(
+                     notification,
+                     title,
+@@ -95,7 +95,7 @@ class FlashDuty extends NotificationProvider {
+ 
+         const baseURL = await Settings.get("primaryBaseURL");
+         if (baseURL && monitorInfo) {
+-            options.client = "Uptime Kuma";
++            options.client = "网站可用性监控工作台";
+             options.client_url = baseURL + getMonitorRelativeURL(monitorInfo.id);
+         }
+ 
+diff --git a/server/notification-providers/fluxer.js b/server/notification-providers/fluxer.js
+index 421f774..87895a5 100644
+--- a/server/notification-providers/fluxer.js
++++ b/server/notification-providers/fluxer.js
+@@ -13,7 +13,7 @@ class Fluxer extends NotificationProvider {
+ 
+         try {
+             let config = this.getAxiosConfigWithProxy({});
+-            const fluxerDisplayName = notification.fluxerUsername || "Uptime Kuma";
++            const fluxerDisplayName = notification.fluxerUsername || "网站可用性监控工作台";
+             const webhookUrl = new URL(notification.fluxerWebhookUrl);
+ 
+             // Check if the webhook has an avatar
+diff --git a/server/notification-providers/google-chat.js b/server/notification-providers/google-chat.js
+index 5c15c71..eea38b2 100644
+--- a/server/notification-providers/google-chat.js
++++ b/server/notification-providers/google-chat.js
+@@ -52,7 +52,7 @@ class GoogleChat extends NotificationProvider {
+             }
+ 
+             let chatHeader = {
+-                title: "Uptime Kuma Alert",
++                title: "网站可用性监控工作台 Alert",
+             };
+ 
+             if (monitorJSON && heartbeatJSON) {
+@@ -98,7 +98,7 @@ class GoogleChat extends NotificationProvider {
+                     buttonList: {
+                         buttons: [
+                             {
+-                                text: "Visit Uptime Kuma",
++                                text: "Visit 网站可用性监控工作台",
+                                 onClick: {
+                                     openLink: {
+                                         url: baseURL + urlPath,
+diff --git a/server/notification-providers/home-assistant.js b/server/notification-providers/home-assistant.js
+index 433abad..802172f 100644
+--- a/server/notification-providers/home-assistant.js
++++ b/server/notification-providers/home-assistant.js
+@@ -25,13 +25,13 @@ class HomeAssistant extends NotificationProvider {
+             await axios.post(
+                 `${notification.homeAssistantUrl.trim().replace(/\/*$/, "")}/api/services/notify/${notificationService}`,
+                 {
+-                    title: "Uptime Kuma",
++                    title: "网站可用性监控工作台",
+                     message: msg,
+                     ...(notificationService !== "persistent_notification" && {
+                         data: {
+                             name: monitorJSON?.name,
+                             status: heartbeatJSON?.status,
+-                            channel: "Uptime Kuma",
++                            channel: "网站可用性监控工作台",
+                             icon_url: "https://github.com/louislam/uptime-kuma/blob/master/public/icon.png?raw=true",
+                         },
+                     }),
+diff --git a/server/notification-providers/jira-service-management.js b/server/notification-providers/jira-service-management.js
+index 578224c..8556d5a 100644
+--- a/server/notification-providers/jira-service-management.js
++++ b/server/notification-providers/jira-service-management.js
+@@ -13,7 +13,7 @@ class JiraServiceManagement extends NotificationProvider {
+     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+         const priority = notification.jsmPriority || 3;
+         const baseUrl = `https://api.atlassian.com/jsm/ops/api/${notification.jsmCloudId}/v1`;
+-        const textMsg = "Uptime Kuma Alert";
++        const textMsg = "网站可用性监控工作台 Alert";
+ 
+         try {
+             if (heartbeatJSON == null) {
+@@ -22,9 +22,9 @@ class JiraServiceManagement extends NotificationProvider {
+                 let data = {
+                     message: msg,
+                     alias: notificationTestAlias,
+-                    source: "Uptime Kuma",
++                    source: "网站可用性监控工作台",
+                     priority: "P5",
+-                    tags: ["Uptime Kuma"],
++                    tags: ["网站可用性监控工作台"],
+                 };
+ 
+                 return this.post(notification, `${baseUrl}/alerts`, data);
+@@ -35,9 +35,9 @@ class JiraServiceManagement extends NotificationProvider {
+                     message: monitorJSON ? `${textMsg}: ${monitorJSON.name}` : textMsg,
+                     alias: monitorJSON.name,
+                     description: msg,
+-                    source: "Uptime Kuma",
++                    source: "网站可用性监控工作台",
+                     priority: `P${priority}`,
+-                    tags: ["Uptime Kuma"],
++                    tags: ["网站可用性监控工作台"],
+                 };
+ 
+                 return this.post(notification, `${baseUrl}/alerts`, data);
+@@ -53,7 +53,7 @@ class JiraServiceManagement extends NotificationProvider {
+ 
+                 const closeUrl = `${baseUrl}/alerts/${alertId}/close`;
+                 let data = {
+-                    source: "Uptime Kuma",
++                    source: "网站可用性监控工作台",
+                 };
+ 
+                 return this.post(notification, closeUrl, data);
+diff --git a/server/notification-providers/lunasea.js b/server/notification-providers/lunasea.js
+index f579634..8ee13c2 100644
+--- a/server/notification-providers/lunasea.js
++++ b/server/notification-providers/lunasea.js
+@@ -17,7 +17,7 @@ class LunaSea extends NotificationProvider {
+             const target = this.getTarget(notification);
+             if (heartbeatJSON == null) {
+                 let testdata = {
+-                    title: "Uptime Kuma Alert",
++                    title: "网站可用性监控工作台 Alert",
+                     body: msg,
+                 };
+                 await axios.post(`${url}/custom/${target}`, testdata, config);
+diff --git a/server/notification-providers/mattermost.js b/server/notification-providers/mattermost.js
+index d1e4485..9e87839 100644
+--- a/server/notification-providers/mattermost.js
++++ b/server/notification-providers/mattermost.js
+@@ -13,7 +13,7 @@ class Mattermost extends NotificationProvider {
+ 
+         try {
+             let config = this.getAxiosConfigWithProxy({});
+-            const mattermostUserName = notification.mattermostusername || "Uptime Kuma";
++            const mattermostUserName = notification.mattermostusername || "网站可用性监控工作台";
+             // If heartbeatJSON is null, assume non monitoring notification (Certificate warning) or testing.
+             if (heartbeatJSON == null) {
+                 let mattermostTestData = {
+diff --git a/server/notification-providers/notifery.js b/server/notification-providers/notifery.js
+index 99cc7be..1b8f563 100644
+--- a/server/notification-providers/notifery.js
++++ b/server/notification-providers/notifery.js
+@@ -14,7 +14,7 @@ class Notifery extends NotificationProvider {
+         const url = "https://api.notifery.com/event";
+ 
+         let data = {
+-            title: notification.notiferyTitle || "Uptime Kuma Alert",
++            title: notification.notiferyTitle || "网站可用性监控工作台 Alert",
+             message: msg,
+         };
+ 
+diff --git a/server/notification-providers/notifyapp.js b/server/notification-providers/notifyapp.js
+index 87a2629..b8112de 100644
+--- a/server/notification-providers/notifyapp.js
++++ b/server/notification-providers/notifyapp.js
+@@ -14,7 +14,7 @@ class NotifyApp extends NotificationProvider {
+         const okMsg = "Sent Successfully.";
+ 
+         try {
+-            let title = monitorJSON?.name || "Uptime Kuma";
++            let title = monitorJSON?.name || "网站可用性监控工作台";
+             if (heartbeatJSON != null) {
+                 title += ` is ${heartbeatJSON["status"] === UP ? "UP" : "DOWN"}`;
+             }
+diff --git a/server/notification-providers/opsgenie.js b/server/notification-providers/opsgenie.js
+index ac725bb..4cb5729 100644
+--- a/server/notification-providers/opsgenie.js
++++ b/server/notification-providers/opsgenie.js
+@@ -15,7 +15,7 @@ class Opsgenie extends NotificationProvider {
+     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+         let opsgenieAlertsUrl;
+         let priority = !notification.opsgeniePriority ? 3 : notification.opsgeniePriority;
+-        const textMsg = "Uptime Kuma Alert";
++        const textMsg = "网站可用性监控工作台 Alert";
+ 
+         try {
+             switch (notification.opsgenieRegion) {
+@@ -34,7 +34,7 @@ class Opsgenie extends NotificationProvider {
+                 let data = {
+                     message: msg,
+                     alias: notificationTestAlias,
+-                    source: "Uptime Kuma",
++                    source: "网站可用性监控工作台",
+                     priority: "P5",
+                 };
+ 
+@@ -46,7 +46,7 @@ class Opsgenie extends NotificationProvider {
+                     message: monitorJSON ? textMsg + `: ${monitorJSON.name}` : textMsg,
+                     alias: monitorJSON.name,
+                     description: msg,
+-                    source: "Uptime Kuma",
++                    source: "网站可用性监控工作台",
+                     priority: `P${priority}`,
+                 };
+ 
+@@ -56,7 +56,7 @@ class Opsgenie extends NotificationProvider {
+             if (heartbeatJSON.status === UP) {
+                 let opsgenieAlertsCloseUrl = `${opsgenieAlertsUrl}/${encodeURIComponent(monitorJSON.name)}/close?identifierType=alias`;
+                 let data = {
+-                    source: "Uptime Kuma",
++                    source: "网站可用性监控工作台",
+                 };
+ 
+                 return this.post(notification, opsgenieAlertsCloseUrl, data);
+diff --git a/server/notification-providers/pagerduty.js b/server/notification-providers/pagerduty.js
+index bc3e607..1f6f710 100644
+--- a/server/notification-providers/pagerduty.js
++++ b/server/notification-providers/pagerduty.js
+@@ -13,21 +13,21 @@ class PagerDuty extends NotificationProvider {
+     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+         try {
+             if (heartbeatJSON == null) {
+-                const title = "Uptime Kuma Alert";
++                const title = "网站可用性监控工作台 Alert";
+                 const monitor = {
+                     type: "ping",
+-                    url: "Uptime Kuma Test Button",
++                    url: "网站可用性监控工作台 Test Button",
+                 };
+                 return this.postNotification(notification, title, msg, monitor);
+             }
+ 
+             if (heartbeatJSON.status === UP) {
+-                const title = "Uptime Kuma Monitor ✅ Up";
++                const title = "网站可用性监控工作台 Monitor ✅ Up";
+                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "resolve");
+             }
+ 
+             if (heartbeatJSON.status === DOWN) {
+-                const title = "Uptime Kuma Monitor 🔴 Down";
++                const title = "网站可用性监控工作台 Monitor 🔴 Down";
+                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "trigger");
+             }
+         } catch (error) {
+@@ -91,13 +91,13 @@ class PagerDuty extends NotificationProvider {
+                 },
+                 routing_key: notification.pagerdutyIntegrationKey,
+                 event_action: eventAction,
+-                dedup_key: monitorInfo.id ? "Uptime Kuma/" + monitorInfo.id : "Uptime Kuma/test",
++                dedup_key: monitorInfo.id ? "网站可用性监控工作台/" + monitorInfo.id : "网站可用性监控工作台/test",
+             },
+         };
+ 
+         const baseURL = await Settings.get("primaryBaseURL");
+         if (baseURL && monitorInfo) {
+-            options.client = "Uptime Kuma";
++            options.client = "网站可用性监控工作台";
+             options.client_url = baseURL + getMonitorRelativeURL(monitorInfo.id);
+         }
+ 
+diff --git a/server/notification-providers/pagertree.js b/server/notification-providers/pagertree.js
+index ea7f0fb..9224cfe 100644
+--- a/server/notification-providers/pagertree.js
++++ b/server/notification-providers/pagertree.js
+@@ -28,7 +28,7 @@ class PagerTree extends NotificationProvider {
+             }
+ 
+             if (heartbeatJSON.status === DOWN) {
+-                const title = `Uptime Kuma Monitor "${monitorJSON.name}" is DOWN`;
++                const title = `网站可用性监控工作台 Monitor "${monitorJSON.name}" is DOWN`;
+                 return this.postNotification(notification, title, monitorJSON, heartbeatJSON);
+             }
+         } catch (error) {
+@@ -81,7 +81,7 @@ class PagerTree extends NotificationProvider {
+ 
+         const baseURL = await Settings.get("primaryBaseURL");
+         if (baseURL && monitorJSON) {
+-            options.client = "Uptime Kuma";
++            options.client = "网站可用性监控工作台";
+             options.client_url = baseURL + getMonitorRelativeURL(monitorJSON.id);
+         }
+ 
+diff --git a/server/notification-providers/pinglet.js b/server/notification-providers/pinglet.js
+index 4c84bae..5712e33 100644
+--- a/server/notification-providers/pinglet.js
++++ b/server/notification-providers/pinglet.js
+@@ -25,7 +25,7 @@ class Pinglet extends NotificationProvider {
+                 },
+             });
+ 
+-            // Pinglet's uptimekuma rewriter accepts Uptime Kuma's webhook payload
++            // Pinglet's uptimekuma rewriter accepts 网站可用性监控工作台's webhook payload
+             // as-is and maps it to a titled message with level and priority
+             // server-side, so this provider just forwards the raw shape.
+             await axios.post(
+diff --git a/server/notification-providers/pumble.js b/server/notification-providers/pumble.js
+index 8b2835e..b9bd116 100644
+--- a/server/notification-providers/pumble.js
++++ b/server/notification-providers/pumble.js
+@@ -17,7 +17,7 @@ class Pumble extends NotificationProvider {
+                 let data = {
+                     attachments: [
+                         {
+-                            title: "Uptime Kuma Alert",
++                            title: "网站可用性监控工作台 Alert",
+                             text: msg,
+                             color: "#5BDD8B",
+                         },
+diff --git a/server/notification-providers/pushbullet.js b/server/notification-providers/pushbullet.js
+index 4558aeb..b0c83e2 100644
+--- a/server/notification-providers/pushbullet.js
++++ b/server/notification-providers/pushbullet.js
+@@ -24,7 +24,7 @@ class Pushbullet extends NotificationProvider {
+             if (heartbeatJSON == null) {
+                 let data = {
+                     type: "note",
+-                    title: "Uptime Kuma Alert",
++                    title: "网站可用性监控工作台 Alert",
+                     body: msg,
+                 };
+                 await axios.post(url, data, config);
+diff --git a/server/notification-providers/pushdeer.js b/server/notification-providers/pushdeer.js
+index 0df4051..cbfa715 100644
+--- a/server/notification-providers/pushdeer.js
++++ b/server/notification-providers/pushdeer.js
+@@ -18,11 +18,11 @@ class PushDeer extends NotificationProvider {
+ 
+         let title;
+         if (valid && heartbeatJSON.status === UP) {
+-            title = "## Uptime Kuma: " + monitorJSON.name + " up";
++            title = "## 网站可用性监控工作台: " + monitorJSON.name + " up";
+         } else if (valid && heartbeatJSON.status === DOWN) {
+-            title = "## Uptime Kuma: " + monitorJSON.name + " down";
++            title = "## 网站可用性监控工作台: " + monitorJSON.name + " down";
+         } else {
+-            title = "## Uptime Kuma Message";
++            title = "## 网站可用性监控工作台 Message";
+         }
+ 
+         let data = {
+diff --git a/server/notification-providers/resend.js b/server/notification-providers/resend.js
+index 15599b8..352c04e 100644
+--- a/server/notification-providers/resend.js
++++ b/server/notification-providers/resend.js
+@@ -20,11 +20,11 @@ class Resend extends NotificationProvider {
+             config = this.getAxiosConfigWithProxy(config);
+             const email = notification.resendFromEmail.trim();
+ 
+-            const fromName = notification.resendFromName?.trim() || "Uptime Kuma";
++            const fromName = notification.resendFromName?.trim() || "网站可用性监控工作台";
+             let data = {
+                 from: `${fromName} <${email}>`,
+                 to: notification.resendToEmail,
+-                subject: notification.resendSubject || "Notification from Your Uptime Kuma",
++                subject: notification.resendSubject || "Notification from Your 网站可用性监控工作台",
+                 // supplied text directly instead of html
+                 text: msg,
+             };
+diff --git a/server/notification-providers/rocket-chat.js b/server/notification-providers/rocket-chat.js
+index 2e5879f..8de0e20 100644
+--- a/server/notification-providers/rocket-chat.js
++++ b/server/notification-providers/rocket-chat.js
+@@ -27,13 +27,13 @@ class RocketChat extends NotificationProvider {
+             }
+ 
+             let data = {
+-                text: "Uptime Kuma Alert",
++                text: "网站可用性监控工作台 Alert",
+                 channel: notification.rocketchannel,
+                 username: notification.rocketusername,
+                 icon_emoji: notification.rocketiconemo,
+                 attachments: [
+                     {
+-                        title: `Uptime Kuma Alert *Time (${heartbeatJSON["timezone"]})*\n${heartbeatJSON["localDateTime"]}`,
++                        title: `网站可用性监控工作台 Alert *Time (${heartbeatJSON["timezone"]})*\n${heartbeatJSON["localDateTime"]}`,
+                         text: "*Message*\n" + msg,
+                     },
+                 ],
+diff --git a/server/notification-providers/send-grid.js b/server/notification-providers/send-grid.js
+index b401831..8f49973 100644
+--- a/server/notification-providers/send-grid.js
++++ b/server/notification-providers/send-grid.js
+@@ -37,7 +37,7 @@ class SendGrid extends NotificationProvider {
+             let data = {
+                 personalizations: [personalizations],
+                 from: { email: notification.sendgridFromEmail.trim() },
+-                subject: notification.sendgridSubject || "Notification from Your Uptime Kuma",
++                subject: notification.sendgridSubject || "Notification from Your 网站可用性监控工作台",
+                 content: [
+                     {
+                         type: "text/plain",
+diff --git a/server/notification-providers/sevenio.js b/server/notification-providers/sevenio.js
+index 91290ef..9023bb7 100644
+--- a/server/notification-providers/sevenio.js
++++ b/server/notification-providers/sevenio.js
+@@ -13,7 +13,7 @@ class SevenIO extends NotificationProvider {
+ 
+         const data = {
+             to: notification.sevenioReceiver,
+-            from: notification.sevenioSender || "Uptime Kuma",
++            from: notification.sevenioSender || "网站可用性监控工作台",
+             text: msg,
+         };
+ 
+diff --git a/server/notification-providers/signalgrid.js b/server/notification-providers/signalgrid.js
+index cc8cd19..709c83b 100644
+--- a/server/notification-providers/signalgrid.js
++++ b/server/notification-providers/signalgrid.js
+@@ -12,7 +12,7 @@ class Signalgrid extends NotificationProvider {
+         const okMsg = "Sent Successfully.";
+ 
+         let type = "INFO";
+-        let title = "Uptime Kuma";
++        let title = "网站可用性监控工作台";
+ 
+         if (heartbeatJSON) {
+             if (heartbeatJSON.status === DOWN) {
+diff --git a/server/notification-providers/signl4.js b/server/notification-providers/signl4.js
+index 6ddf08d..baa4cce 100644
+--- a/server/notification-providers/signl4.js
++++ b/server/notification-providers/signl4.js
+@@ -30,14 +30,14 @@ class SIGNL4 extends NotificationProvider {
+ 
+             if (heartbeatJSON == null) {
+                 // Test alert
+-                data.title = "Uptime Kuma Alert";
++                data.title = "网站可用性监控工作台 Alert";
+                 data.message = msg;
+             } else if (heartbeatJSON.status === UP) {
+-                data.title = "Uptime Kuma Monitor ✅ Up";
++                data.title = "网站可用性监控工作台 Monitor ✅ Up";
+                 data["X-S4-ExternalID"] = "UptimeKuma-" + monitorJSON.monitorID;
+                 data["X-S4-Status"] = "resolved";
+             } else if (heartbeatJSON.status === DOWN) {
+-                data.title = "Uptime Kuma Monitor 🔴 Down";
++                data.title = "网站可用性监控工作台 Monitor 🔴 Down";
+                 data["X-S4-ExternalID"] = "UptimeKuma-" + monitorJSON.monitorID;
+                 data["X-S4-Status"] = "new";
+             }
+diff --git a/server/notification-providers/slack.js b/server/notification-providers/slack.js
+index 32f0664..4e20ba3 100644
+--- a/server/notification-providers/slack.js
++++ b/server/notification-providers/slack.js
+@@ -29,7 +29,7 @@ class Slack extends NotificationProvider {
+ 
+     /**
+      * Builds the actions available in the slack message
+-     * @param {string} baseURL Uptime Kuma base URL
++     * @param {string} baseURL 网站可用性监控工作台 base URL
+      * @param {object} monitorJSON The monitor config
+      * @returns {Array} The relevant action objects
+      */
+@@ -41,7 +41,7 @@ class Slack extends NotificationProvider {
+                 type: "button",
+                 text: {
+                     type: "plain_text",
+-                    text: "Visit Uptime Kuma",
++                    text: "Visit 网站可用性监控工作台",
+                 },
+                 value: "Uptime-Kuma",
+                 url: baseURL + getMonitorRelativeURL(monitorJSON.id),
+@@ -70,7 +70,7 @@ class Slack extends NotificationProvider {
+ 
+     /**
+      * Builds the different blocks the Slack message consists of.
+-     * @param {string} baseURL Uptime Kuma base URL
++     * @param {string} baseURL 网站可用性监控工作台 base URL
+      * @param {object} monitorJSON The monitor object
+      * @param {object} heartbeatJSON The heartbeat object
+      * @param {string} title The message title
+@@ -184,7 +184,7 @@ class Slack extends NotificationProvider {
+             const groupPath =
+                 includeGroupName && monitorJSON?.path?.length > 1 ? monitorJSON.path.slice(0, -1).join(" / ") : "";
+ 
+-            const title = monitorJSON?.name || "Uptime Kuma Alert";
++            const title = monitorJSON?.name || "网站可用性监控工作台 Alert";
+             let data = {
+                 text: msg,
+                 channel: notification.slackchannel,
+diff --git a/server/notification-providers/splunk.js b/server/notification-providers/splunk.js
+index 885eba6..9ccedfe 100644
+--- a/server/notification-providers/splunk.js
++++ b/server/notification-providers/splunk.js
+@@ -13,21 +13,21 @@ class Splunk extends NotificationProvider {
+     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+         try {
+             if (heartbeatJSON == null) {
+-                const title = "Uptime Kuma Alert";
++                const title = "网站可用性监控工作台 Alert";
+                 const monitor = {
+                     type: "ping",
+-                    url: "Uptime Kuma Test Button",
++                    url: "网站可用性监控工作台 Test Button",
+                 };
+                 return this.postNotification(notification, title, msg, monitor, "trigger");
+             }
+ 
+             if (heartbeatJSON.status === UP) {
+-                const title = "Uptime Kuma Monitor ✅ Up";
++                const title = "网站可用性监控工作台 Monitor ✅ Up";
+                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "recovery");
+             }
+ 
+             if (heartbeatJSON.status === DOWN) {
+-                const title = "Uptime Kuma Monitor 🔴 Down";
++                const title = "网站可用性监控工作台 Monitor 🔴 Down";
+                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "trigger");
+             }
+         } catch (error) {
+@@ -88,15 +88,15 @@ class Splunk extends NotificationProvider {
+             data: {
+                 message_type: eventAction,
+                 state_message: `[${title}] [${monitorUrl}] ${body}`,
+-                entity_display_name: "Uptime Kuma Alert: " + monitorInfo.name,
++                entity_display_name: "网站可用性监控工作台 Alert: " + monitorInfo.name,
+                 routing_key: notification.pagerdutyIntegrationKey,
+-                entity_id: "Uptime Kuma/" + monitorInfo.id,
++                entity_id: "网站可用性监控工作台/" + monitorInfo.id,
+             },
+         };
+ 
+         const baseURL = await Settings.get("primaryBaseURL");
+         if (baseURL && monitorInfo) {
+-            options.client = "Uptime Kuma";
++            options.client = "网站可用性监控工作台";
+             options.client_url = baseURL + getMonitorRelativeURL(monitorInfo.id);
+         }
+ 
+diff --git a/server/notification-providers/spugpush.js b/server/notification-providers/spugpush.js
+index 5da901e..bc76e9d 100644
+--- a/server/notification-providers/spugpush.js
++++ b/server/notification-providers/spugpush.js
+@@ -12,7 +12,7 @@ class SpugPush extends NotificationProvider {
+         let okMsg = "Sent Successfully.";
+         try {
+             let formData = {
+-                title: "Uptime Kuma Message",
++                title: "网站可用性监控工作台 Message",
+                 content: msg,
+             };
+             if (heartbeatJSON) {
+diff --git a/server/notification-providers/stackfield.js b/server/notification-providers/stackfield.js
+index 18914b0..20d6b43 100644
+--- a/server/notification-providers/stackfield.js
++++ b/server/notification-providers/stackfield.js
+@@ -15,7 +15,7 @@ class Stackfield extends NotificationProvider {
+         try {
+             // Stackfield message formatting: https://www.stackfield.com/help/formatting-messages-2001
+ 
+-            let textMsg = "+Uptime Kuma Alert+";
++            let textMsg = "+网站可用性监控工作台 Alert+";
+ 
+             if (monitorJSON && monitorJSON.name) {
+                 textMsg += `\n*${monitorJSON.name}*`;
+diff --git a/server/notification-providers/teams.js b/server/notification-providers/teams.js
+index 5fd93af..e6b7fd0 100644
+--- a/server/notification-providers/teams.js
++++ b/server/notification-providers/teams.js
+@@ -69,7 +69,7 @@ class Teams extends NotificationProvider {
+         if (dashboardUrl) {
+             actions.push({
+                 type: "Action.OpenUrl",
+-                title: "Visit Uptime Kuma",
++                title: "Visit 网站可用性监控工作台",
+                 url: dashboardUrl,
+             });
+         }
+@@ -127,7 +127,7 @@ class Teams extends NotificationProvider {
+                                         width: "32px",
+                                         style: "Person",
+                                         url: "https://raw.githubusercontent.com/louislam/uptime-kuma/master/public/icon.png",
+-                                        altText: "Uptime Kuma Logo",
++                                        altText: "网站可用性监控工作台 Logo",
+                                     },
+                                 ],
+                             },
+@@ -145,7 +145,7 @@ class Teams extends NotificationProvider {
+                                         type: "TextBlock",
+                                         size: "Small",
+                                         weight: "Default",
+-                                        text: "Uptime Kuma Alert",
++                                        text: "网站可用性监控工作台 Alert",
+                                         isSubtle: true,
+                                         spacing: "None",
+                                     },
+diff --git a/server/notification-providers/turbosmtp.js b/server/notification-providers/turbosmtp.js
+index 22a4f7d..5fb7915 100644
+--- a/server/notification-providers/turbosmtp.js
++++ b/server/notification-providers/turbosmtp.js
+@@ -25,7 +25,7 @@ class TurboSMTP extends NotificationProvider {
+             let data = {
+                 from: notification.turbosmtpFromEmail.trim(),
+                 to: notification.turbosmtpToEmail,
+-                subject: notification.turbosmtpSubject || "Notification from Your Uptime Kuma",
++                subject: notification.turbosmtpSubject || "Notification from Your 网站可用性监控工作台",
+                 content: msg,
+             };
+ 
+diff --git a/server/radius-client.js b/server/radius-client.js
+index 169eda7..c6a34ec 100644
+--- a/server/radius-client.js
++++ b/server/radius-client.js
+@@ -5,7 +5,7 @@
+  * Due to lack of maintenance in node-radius-client this was forked
+  *
+  * Implements RADIUS Access-Request functionality compatible with the original
+- * node-radius-client API used in Uptime Kuma.
++ * node-radius-client API used in 网站可用性监控工作台.
+  */
+ 
+ const dgram = require("dgram");
+diff --git a/server/server.js b/server/server.js
+index 2df244b..74e926f 100644
+--- a/server/server.js
++++ b/server/server.js
+@@ -1,9 +1,9 @@
+ /*
+- * Uptime Kuma Server
++ * 网站可用性监控工作台 Server
+  * node "server/server.js"
+  * DO NOT require("./server") in other modules, it likely creates circular dependency!
+  */
+-console.log("Welcome to Uptime Kuma");
++console.log("Welcome to 网站可用性监控工作台");
+ 
+ // As the log function need to use dayjs, it should be very top
+ const dayjs = require("dayjs");
+@@ -28,7 +28,7 @@ const requiredNodeVersionsComma = requiredNodeVersions
+     .map((version) => version.trim())
+     .join(", ");
+ 
+-// Exit Uptime Kuma immediately if the Node.js version is banned
++// Exit 网站可用性监控工作台 immediately if the Node.js version is banned
+ if (semver.satisfies(nodeVersion, bannedNodeVersions)) {
+     console.error(
+         "\x1b[31m%s\x1b[0m",
+@@ -88,7 +88,7 @@ if (isDev || process.env.UPTIME_KUMA_DEBUG_INSPECTOR === "1") {
+ }
+ 
+ const checkVersion = require("./check-version");
+-log.info("server", "Uptime Kuma Version:", checkVersion.version);
++log.info("server", "网站可用性监控工作台 Version:", checkVersion.version);
+ 
+ log.info("server", "Loading modules");
+ 
+@@ -710,7 +710,7 @@ let needSetup = false;
+ 
+                 if ((await R.knex("user").count("id as count").first()).count !== 0) {
+                     throw new Error(
+-                        "Uptime Kuma has been initialized. If you want to run setup again, please delete the database."
++                        "网站可用性监控工作台已完成初始化。如需重新设置，请先删除数据库。"
+                     );
+                 }
+ 
+@@ -1889,7 +1889,7 @@ async function initDatabase(testMode = false) {
+         log.debug("server", "Load JWT secret from database.");
+     }
+ 
+-    // If there is no record in user table, it is a new Uptime Kuma instance, need to setup
++    // If there is no record in user table, it is a new 网站可用性监控工作台 instance, need to setup
+     if ((await R.knex("user").count("id as count").first()).count === 0) {
+         log.info("server", "No user, need setup");
+         needSetup = true;
+diff --git a/server/socket-handlers/general-socket-handler.js b/server/socket-handlers/general-socket-handler.js
+index fbb76e6..ae7921d 100644
+--- a/server/socket-handlers/general-socket-handler.js
++++ b/server/socket-handlers/general-socket-handler.js
+@@ -38,7 +38,7 @@ function getGameList() {
+ /**
+  * Handler for general events
+  * @param {Socket} socket Socket.io instance
+- * @param {UptimeKumaServer} server Uptime Kuma server
++ * @param {UptimeKumaServer} server 网站可用性监控工作台 server
+  * @returns {void}
+  */
+ module.exports.generalSocketHandler = (socket, server) => {
+diff --git a/server/utils/simple-migration-server.js b/server/utils/simple-migration-server.js
+index 5245840..b227aa4 100644
+--- a/server/utils/simple-migration-server.js
++++ b/server/utils/simple-migration-server.js
+@@ -42,7 +42,7 @@ class SimpleMigrationServer {
+             // Don't use meta tag redirect, it may cause issues in Chrome (#6223)
+             res.end(`
+                 <html lang="en">
+-                <head><title>Uptime Kuma Migration</title></head>
++                <head><title>网站可用性监控工作台 Migration</title></head>
+                 <body>
+                     Migration is in progress, it may take some time. You can check the progress in the console, or
+                     <a href="/migrate-status" target="_blank">click here to check</a>.
+diff --git a/src/components/notifications/360messenger.vue b/src/components/notifications/360messenger.vue
+index 74c5e91..3669cb6 100644
+--- a/src/components/notifications/360messenger.vue
++++ b/src/components/notifications/360messenger.vue
+@@ -117,7 +117,7 @@ export default {
+         Whatsapp360messengerTemplatedTextareaPlaceholder() {
+             return this.$t("Example:", [
+                 `
+-Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
++网站可用性监控工作台 Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+ 
+ {{ msg }}
+                 `,
+diff --git a/src/components/notifications/Brevo.vue b/src/components/notifications/Brevo.vue
+index 30f94b7..bb72d01 100644
+--- a/src/components/notifications/Brevo.vue
++++ b/src/components/notifications/Brevo.vue
+@@ -69,10 +69,10 @@ export default {
+     },
+     mounted() {
+         if (typeof this.$parent.notification.brevoSubject === "undefined") {
+-            this.$parent.notification.brevoSubject = "Notification from Your Uptime Kuma";
++            this.$parent.notification.brevoSubject = "Notification from Your 网站可用性监控工作台";
+         }
+         if (typeof this.$parent.notification.brevoFromName === "undefined") {
+-            this.$parent.notification.brevoFromName = "Uptime Kuma";
++            this.$parent.notification.brevoFromName = "网站可用性监控工作台";
+         }
+     },
+ };
+diff --git a/src/components/notifications/HomeAssistant.vue b/src/components/notifications/HomeAssistant.vue
+index bf5cc7a..a5c4789 100644
+--- a/src/components/notifications/HomeAssistant.vue
++++ b/src/components/notifications/HomeAssistant.vue
+@@ -63,10 +63,10 @@
+ domain: notify
+ service: mobile_app_my_phone # change to your device name
+ service_data:
+-  title: Uptime Kuma
++  title: 网站可用性监控工作台
+   data:
+     status: 0 # 0=down 1=up
+-    # name: Optional Uptime Kuma Monitor Name to filter by</pre>
++    # name: Optional 网站可用性监控工作台 Monitor Name to filter by</pre>
+             <p>
+                 {{ $t("Then choose an action, for example switch the scene to where an RGB light is red.") }}
+             </p>
+diff --git a/src/components/notifications/Matrix.vue b/src/components/notifications/Matrix.vue
+index 9bb89cc..2ff22a9 100644
+--- a/src/components/notifications/Matrix.vue
++++ b/src/components/notifications/Matrix.vue
+@@ -85,7 +85,7 @@ export default {
+         matrixTemplatedTextareaPlaceholder() {
+             return this.$t("Example:", [
+                 `
+-Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
++网站可用性监控工作台 Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+ 
+ {{ msg }}
+                 `,
+diff --git a/src/components/notifications/Notifery.vue b/src/components/notifications/Notifery.vue
+index f1ca7ef..cc9093f 100644
+--- a/src/components/notifications/Notifery.vue
++++ b/src/components/notifications/Notifery.vue
+@@ -16,7 +16,7 @@
+             v-model="$parent.notification.notiferyTitle"
+             type="text"
+             class="form-control"
+-            placeholder="Uptime Kuma Alert"
++            placeholder="网站可用性监控工作台 Alert"
+         />
+     </div>
+ 
+diff --git a/src/components/notifications/Resend.vue b/src/components/notifications/Resend.vue
+index 723d5b3..6f7ac19 100644
+--- a/src/components/notifications/Resend.vue
++++ b/src/components/notifications/Resend.vue
+@@ -57,10 +57,10 @@ export default {
+     },
+     mounted() {
+         if (typeof this.$parent.notification.resendSubject === "undefined") {
+-            this.$parent.notification.resendSubject = "Notification from Your Uptime Kuma";
++            this.$parent.notification.resendSubject = "Notification from Your 网站可用性监控工作台";
+         }
+         if (typeof this.$parent.notification.resendFromName === "undefined") {
+-            this.$parent.notification.resendFromName = "Uptime Kuma";
++            this.$parent.notification.resendFromName = "网站可用性监控工作台";
+         }
+     },
+ };
+diff --git a/src/components/notifications/SMTP.vue b/src/components/notifications/SMTP.vue
+index f78a4bb..6bcbec9 100644
+--- a/src/components/notifications/SMTP.vue
++++ b/src/components/notifications/SMTP.vue
+@@ -104,7 +104,7 @@
+                 class="form-control"
+                 required
+                 autocomplete="false"
+-                placeholder='"Uptime Kuma" &lt;example@kuma.pet&gt;'
++                placeholder='"网站可用性监控工作台" &lt;example@kuma.pet&gt;'
+             />
+             <div class="form-text"></div>
+         </div>
+diff --git a/src/components/notifications/SendGrid.vue b/src/components/notifications/SendGrid.vue
+index 8d6a3d5..789b3d4 100644
+--- a/src/components/notifications/SendGrid.vue
++++ b/src/components/notifications/SendGrid.vue
+@@ -64,7 +64,7 @@ export default {
+     },
+     mounted() {
+         if (typeof this.$parent.notification.sendgridSubject === "undefined") {
+-            this.$parent.notification.sendgridSubject = "Notification from Your Uptime Kuma";
++            this.$parent.notification.sendgridSubject = "Notification from Your 网站可用性监控工作台";
+         }
+     },
+ };
+diff --git a/src/components/notifications/SevenIO.vue b/src/components/notifications/SevenIO.vue
+index 6b53762..b69d4d2 100644
+--- a/src/components/notifications/SevenIO.vue
++++ b/src/components/notifications/SevenIO.vue
+@@ -20,7 +20,7 @@
+             type="text"
+             class="form-control"
+             autocomplete="false"
+-            placeholder="Uptime Kuma"
++            placeholder="网站可用性监控工作台"
+         />
+     </div>
+ 
+diff --git a/src/components/notifications/Slack.vue b/src/components/notifications/Slack.vue
+index 9f64132..ec655e3 100644
+--- a/src/components/notifications/Slack.vue
++++ b/src/components/notifications/Slack.vue
+@@ -116,7 +116,7 @@ export default {
+         slackTemplatedTextareaPlaceholder() {
+             return this.$t("Example:", [
+                 `
+-Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
++网站可用性监控工作台 Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+ {% if monitorJSON and monitorJSON.path and monitorJSON.path.length > 1 %}_{{ monitorJSON.path.slice(0, -1).join(' / ') }}_\n{% endif %}
+ {{ msg }}
+                 `,
+diff --git a/src/components/notifications/Telegram.vue b/src/components/notifications/Telegram.vue
+index cc0797b..ad6df5f 100644
+--- a/src/components/notifications/Telegram.vue
++++ b/src/components/notifications/Telegram.vue
+@@ -145,7 +145,7 @@ export default {
+         telegramTemplatedTextareaPlaceholder() {
+             return this.$t("Example:", [
+                 `
+-Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
++网站可用性监控工作台 Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+ 
+ {{ msg }}
+                 `,
+diff --git a/src/components/notifications/TurboSMTP.vue b/src/components/notifications/TurboSMTP.vue
+index fc0819c..c67103b 100644
+--- a/src/components/notifications/TurboSMTP.vue
++++ b/src/components/notifications/TurboSMTP.vue
+@@ -97,7 +97,7 @@ export default {
+             this.$parent.notification.turbosmtpRegion = "us";
+         }
+         if (typeof this.$parent.notification.turbosmtpSubject === "undefined") {
+-            this.$parent.notification.turbosmtpSubject = "Notification from Your Uptime Kuma";
++            this.$parent.notification.turbosmtpSubject = "Notification from Your 网站可用性监控工作台";
+         }
+     },
+ };
+diff --git a/src/components/notifications/Webhook.vue b/src/components/notifications/Webhook.vue
+index 128688f..61e9a2c 100644
+--- a/src/components/notifications/Webhook.vue
++++ b/src/components/notifications/Webhook.vue
+@@ -99,7 +99,7 @@ export default {
+         customBodyPlaceholder() {
+             return this.$t("Example:", [
+                 `{
+-    "Title": "Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}",
++    "Title": "网站可用性监控工作台 Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}",
+     "Body": "{{ msg }}"
+ }`,
+             ]);
+diff --git a/src/components/settings/About.vue b/src/components/settings/About.vue
+index 0ae4b22..724c6a5 100644
+--- a/src/components/settings/About.vue
++++ b/src/components/settings/About.vue
+@@ -2,41 +2,14 @@
+     <div class="d-flex justify-content-center align-items-center">
+         <div class="logo d-flex flex-column justify-content-center align-items-center">
+             <object class="my-4" width="200" height="200" data="/icon.svg" />
+-            <div class="fs-4 fw-bold">Uptime Kuma</div>
++            <div class="fs-4 fw-bold">网站可用性监控工作台</div>
+             <div>{{ $t("versionIs", { version: $root.info.version }) }}</div>
+             <div class="frontend-version">{{ $t("frontendVersionIs", { version: $root.frontendVersion }) }}</div>
+ 
+             <div v-if="!$root.isFrontendBackendVersionMatched" class="alert alert-warning mt-4" role="alert">
+                 ⚠️ {{ $t("Frontend Version do not match backend version!") }}
+             </div>
+-
+-            <div class="my-3 update-link">
+-                <a href="https://github.com/louislam/uptime-kuma/releases" target="_blank" rel="noopener">
+-                    {{ $t("Check Update On GitHub") }}
+-                </a>
+-            </div>
+-
+-            <div class="mt-1">
+-                <div class="form-check">
+-                    <label>
+-                        <input v-model="settings.checkUpdate" type="checkbox" @change="saveSettings()" />
+-                        {{ $t("Show update if available") }}
+-                    </label>
+-                </div>
+-
+-                <div class="form-check">
+-                    <label>
+-                        <input
+-                            v-model="settings.checkBeta"
+-                            type="checkbox"
+-                            :disabled="!settings.checkUpdate"
+-                            @change="saveSettings()"
+-                        />
+-                        {{ $t("Also check beta release") }}
+-                    </label>
+-                </div>
+-            </div>
+-            <div class="mt-5">
++<div class="mt-5">
+                 <p>
+                     {{ $t("Font Twemoji by Twitter licensed under") }}
+                     <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>
+diff --git a/src/i18n.js b/src/i18n.js
+index 109e9e8..9493730 100644
+--- a/src/i18n.js
++++ b/src/i18n.js
+@@ -94,7 +94,7 @@ export function currentLocale() {
+             }
+         }
+     }
+-    return "en";
++    return "zh-CN";
+ }
+ 
+ export const localeDirection = () => {
+diff --git a/src/lang/en.json b/src/lang/en.json
+index bc1ae36..4b0c96d 100644
+--- a/src/lang/en.json
++++ b/src/lang/en.json
+@@ -1530,7 +1530,7 @@
+     "mtls-auth-server-ca-label": "CA",
+     "mtls-auth-server-ca-placeholder": "Server CA",
+     "avgPing": "Avg Ping",
+-    "Uptime Kuma": "Uptime Kuma",
++    "Uptime Kuma": "网站可用性监控工作台",
+     "maxPing": "Max Ping",
+     "minPing": "Min Ping",
+     "Setup Instructions": "Setup Instructions",
+@@ -1624,4 +1624,4 @@
+     "Amoot SMS pattern help": "Enter the Pattern Code ID from your Amoot SMS panel. {0}",
+     "Create an Amoot SMS pattern": "Create an Amoot SMS pattern",
+     "Use Own Line for Pattern": "Use Own Line for Pattern"
+-}
++}
+\ No newline at end of file
+diff --git a/src/lang/zh-CN.json b/src/lang/zh-CN.json
+index 5dde3c8..55b2514 100644
+--- a/src/lang/zh-CN.json
++++ b/src/lang/zh-CN.json
+@@ -258,10 +258,10 @@
+     "slack": "Slack",
+     "Icon Emoji": "Emoji 图标",
+     "Channel Name": "频道名称",
+-    "Uptime Kuma URL": "Uptime Kuma URL",
++    "Uptime Kuma URL": "本软件 URL",
+     "aboutWebhooks": "关于 Webhook 的更多信息：{0}",
+     "aboutChannelName": "如果您想绕过 Webhook 频道，请在 {0} 字段输入所需的频道名称。例如：#other-channel",
+-    "aboutKumaURL": "如果保留 Uptime Kuma URL 为空，将会默认指向项目的 GitHub 页面。",
++    "aboutKumaURL": "如果保留 本软件 URL 为空，将会默认指向项目的 GitHub 页面。",
+     "emojiCheatSheet": "Emoji 速查：{0}",
+     "rocket.chat": "Rocket.Chat",
+     "pushover": "Pushover",
+@@ -414,7 +414,7 @@
+     "smtpDkimheaderFieldNames": "包含在哈希计算对象内的 Header 列表（可选）",
+     "smtpDkimskipFields": "不包含在哈希计算对象内的 Header 列表（可选）",
+     "wayToGetPagerDutyKey": "您可以在 Service -> Service Directory -> (选择一个 Service) -> Integrations -> Add integration 页面中搜索“Events API V2”以获取此 Integration Key，更多信息请看{0}",
+-    "wayToGetFlashDutyKey": "将Uptime Kuma与Flashduty集成：进入 协作空间 -> (选择一个 协作空间) -> 集成数据 -> 新增一个集成 页面，选择“Uptime Kuma”，复制推送URL。",
++    "wayToGetFlashDutyKey": "将本软件与Flashduty集成：进入 协作空间 -> (选择一个 协作空间) -> 集成数据 -> 新增一个集成 页面，选择“本软件”，复制推送URL。",
+     "Integration Key": "集成密钥",
+     "Integration URL": "集成网址",
+     "Auto resolve or acknowledged": "自动标记为已解决或已读",
+@@ -473,7 +473,7 @@
+     "Remove Token": "移除 Token",
+     "Start": "启动",
+     "Stop": "停止",
+-    "Uptime Kuma": "Uptime Kuma",
++    "Uptime Kuma": "网站可用性监控工作台",
+     "Add New Status Page": "添加新的状态页",
+     "Slug": "路径",
+     "Accept characters:": "可接受的字符：",
+@@ -596,7 +596,7 @@
+     "Domain": "域名",
+     "Workstation": "工作站",
+     "disableCloudflaredNoAuthMsg": "您现在正处于 No Auth 模式，无需输入密码。",
+-    "trustProxyDescription": "信任 'X-Forwarded-*' 头。如果您的 Uptime Kuma 是通过 Nginx 或 Apache 等反代服务对外提供访问的话，则您应当启用本功能以获取正确的客户端 IP。",
++    "trustProxyDescription": "信任 'X-Forwarded-*' 头。如果您的 本软件 是通过 Nginx 或 Apache 等反代服务对外提供访问的话，则您应当启用本功能以获取正确的客户端 IP。",
+     "wayToGetLineNotifyToken": "您可以在 {0} 获取 Access token",
+     "Examples": "例如",
+     "Home Assistant URL": "Home Assistant 地址",
+@@ -736,7 +736,7 @@
+     "pagertreeHigh": "高",
+     "pagertreeResolve": "自动解除",
+     "pagertreeDoNothing": "什么都不做",
+-    "wayToGetPagerTreeIntegrationURL": "在 PagerTree 中创建 Uptime Kuma 集成后，复制端点 URL 到此处。在 {0} 查看详情",
++    "wayToGetPagerTreeIntegrationURL": "在 PagerTree 中创建 本软件 集成后，复制端点 URL 到此处。在 {0} 查看详情",
+     "Add New Tag": "添加新标签",
+     "lunaseaDeviceID": "设备 ID",
+     "lunaseaTarget": "目标",
+@@ -824,7 +824,7 @@
+     "Enable Kafka Producer Auto Topic Creation": "启用 Kafka 生成者（Producer）自动创建主题（Topic）功能",
+     "Enable Kafka SSL": "启用 Kafka SSL 功能",
+     "Kafka Producer Message": "Kafka 生成者（Producer）消息",
+-    "tailscalePingWarning": "如需使用 Tailscale Ping 客户端，您需要以非 docker 方式安装 Uptime Kuma，并同时安装 Tailscale 客户端。",
++    "tailscalePingWarning": "如需使用 Tailscale Ping 客户端，您需要以非 docker 方式安装 本软件，并同时安装 Tailscale 客户端。",
+     "Server URL should not contain the nfty topic": "服务器地址不应包含 ntfy主题",
+     "Select": "选择",
+     "selectedMonitorCount": "已选：{0}",
+@@ -843,9 +843,9 @@
+     "styleElapsedTime": "在监控项详情的心跳栏下显示起止时间",
+     "enableNSCD": "启用 NSCD（名称服务缓存）以缓存所有 DNS 请求",
+     "setupDatabaseChooseDatabase": "您想用哪种数据库？",
+-    "setupDatabaseEmbeddedMariaDB": "您无需设置此项。通过 Docker 方式安装时已自动配置了一个 MariaDB 数据库。Uptime Kuma 会通过 Unix 套接字方式连接该数据库。",
++    "setupDatabaseEmbeddedMariaDB": "您无需设置此项。通过 Docker 方式安装时已自动配置了一个 MariaDB 数据库。本软件 会通过 Unix 套接字方式连接该数据库。",
+     "setupDatabaseMariaDB": "连接到外部 MariaDB 数据库。您需要设置该数据库的连接方式。",
+-    "setupDatabaseSQLite": "一个简单的数据库文件，推荐小规模部署使用。在 v2.0.0 版本之前，Uptime Kuma 使用 SQLite 作为默认数据库。",
++    "setupDatabaseSQLite": "一个简单的数据库文件，推荐小规模部署使用。在 v2.0.0 版本之前，本软件 使用 SQLite 作为默认数据库。",
+     "dbName": "数据库名称",
+     "Saved.": "已保存。",
+     "monitorToastMessagesLabel": "监控项的弹窗通知",
+@@ -906,7 +906,7 @@
+     "Remote Browser not found!": "未找到远程浏览器！",
+     "remoteBrowsersDescription": "远程浏览器可用以代替本地 Chromium 浏览器。您可使用类似于 browserless.io 的服务，或者自行运行一个类似服务",
+     "self-hosted container": "自托管容器",
+-    "remoteBrowserToggle": "默认情况下 Chromium 运行于 Uptime Kuma 所在容器内。您可以通过切换此开关来使用远程浏览器。",
++    "remoteBrowserToggle": "默认情况下 Chromium 运行于 本软件 所在容器内。您可以通过切换此开关来使用远程浏览器。",
+     "useRemoteBrowser": "使用远程浏览器",
+     "deleteRemoteBrowserMessage": "您确定要删除此远程浏览器吗，这会影响所有监控项？",
+     "Remove the expiry notification": "移除该天数条件",
+@@ -1216,7 +1216,7 @@
+     "Number of retry attempts if webhook fails": "webhook 失败后的重试次数（60-180秒为一周期）。",
+     "webhookPostMethodDesc": "POST 适用于大多数现代 HTTP 服务器。",
+     "HTTP Method": "HTTP 方法",
+-    "webhookGetMethodDesc": "GET 将数据作为查询参数发送，不允许配置请求体。对于触发 Uptime Kuma Push 监控项非常有用。",
++    "webhookGetMethodDesc": "GET 将数据作为查询参数发送，不允许配置请求体。对于触发 本软件 Push 监控项非常有用。",
+     "Invalid userId": "不合法的 userId [{userId}]",
+     "Invalid mobile": "不合法的电话号码 [{mobile}]",
+     "descriptionHelpText": "在内部仪表板上显示。允许使用 Markdown，显示前会进行净化处理（保留空格和缩进）。",
+@@ -1309,7 +1309,7 @@
+     "Subprotocol(s)": "子协议",
+     "wsCodeDescription": "有关状态代码的更多信息，请参阅 {rfc6455}",
+     "imageResetConfirmation": "重置为默认图片",
+-    "sipsakPingWarning": "如需使用 SIP Options Ping 监控项，请不要使用 Docker 版 Uptime Kuma，另外还需要在服务器上安装 Sipsak 客户端。",
++    "sipsakPingWarning": "如需使用 SIP Options Ping 监控项，请不要使用 Docker 版 本软件，另外还需要在服务器上安装 Sipsak 客户端。",
+     "resendSubject": "标题",
+     "resendToEmail": "收件邮箱地址",
+     "resendLeaveBlankForDefaultName": "留空以使用默认名称",
+@@ -1530,7 +1530,7 @@
+     "Result": "结果",
+     "example": "例子",
+     "templateAvailableVariables": "可用变量",
+-    "ntfyNotificationTemplateFallback": "留空以使用 Uptime Kuma 的默认格式",
++    "ntfyNotificationTemplateFallback": "留空以使用 本软件 的默认格式",
+     "ntfyCustomMessage": "自定义消息模板",
+     "ntfyCustomTitle": "自定义标题模板",
+     "ntfyUseTemplateDescription": "启用以通过 LiquidJS 模板语法自定义通知标题和消息",
+@@ -1557,7 +1557,7 @@
+     "Jira Service Management": "Jira 服务管理",
+     "halopsa_payload_desc": "下列字段将会发送至 Halo PSA webhook：",
+     "Webhook Payload Fields": "Webhook 内容字段",
+-    "halopsa_field_uptime_kuma_version": "Uptime Kuma 版本号",
++    "halopsa_field_uptime_kuma_version": "本软件 版本号",
+     "halopsa_field_timestamp": "ISO 8601 格式的事件时间戳",
+     "halopsa_field_message": "含状态和详情的完整警报消息",
+     "halopsa_field_monitor_id": "监控项的唯一识别符（测试时为 null），可用于将警报与工单匹配",
+@@ -1565,7 +1565,7 @@
+     "halopsa_field_status": "监控项状态：正常、故障、通知或未知",
+     "halopsa_setup_step5": "配置 runbook 以通过 monitor_id 将警报与现有工单进行匹配",
+     "halopsa_id_usage_hint": "💡提示：使用 monitor_id 可以可靠地将警报与工单匹配，如需跟踪事件历史记录则可用 heartbeat_id",
+-    "halopsa_field_title": "警告标题（总是 \"Uptime Kuma Alert\"）",
++    "halopsa_field_title": "警告标题（总是 \"本软件 Alert\"）",
+     "matrixUseTemplateDescription": "启用后该消息将使用自定义模板发送。",
+     "matrixUseTemplate": "使用自定义消息模板",
+     "Teltonika SMS Gateway": "Teltonika SMS 网关",
+@@ -1736,5 +1736,22 @@
+     "milkySafetyTips": "为了安全起见，必须设置访问令牌",
+     "notifyAppSetup": "打开 Notify! 并在设置中找到设备 ID（Device ID）和令牌（token）。无需账户。了解更多信息，请访问 {0}。",
+     "notifyAppDeviceIdDescription": "Notify! App 的设备 ID（Device ID），或分组 ID（用于同时向分组内所有设备发送警报）。",
+-    "Device ID or Group ID": "设备 ID（Device ID）或分组 ID"
+-}
++    "Device ID or Group ID": "设备 ID（Device ID）或分组 ID",
++    "Client Key": "客户端密钥",
++    "Channel": "频道",
++    "SFTP Path to Check": "要检查的 SFTP 路径",
++    "sftpPathHelpText": "填写要检查的远程路径，本软件会通过 SFTP 检查该路径是否存在。",
++    "SSH Private Key": "SSH 私钥",
++    "Passphrase": "私钥口令",
++    "sshPrivateKeyPlaceholder": "-----BEGIN OPENSSH PRIVATE KEY-----",
++    "sshPrivateKeyHelpText": "粘贴用于 SSH 登录的私钥内容。",
++    "sshPassphraseHelpText": "如果私钥设置了口令，请在此填写。",
++    "optional": "可选",
++    "Line Number": "行号",
++    "Amoot SMS recipient numbers help": "多个号码请用英文逗号分隔。",
++    "Use Pattern": "使用模板",
++    "Pattern Code ID": "模板编号",
++    "Amoot SMS pattern help": "填写短信服务商提供的模板编号。",
++    "Create an Amoot SMS pattern": "创建一个 Amoot 短信模板",
++    "Use Own Line for Pattern": "为模板使用独立号码"
++}
+\ No newline at end of file
+diff --git a/src/layouts/Layout.vue b/src/layouts/Layout.vue
+index 70480cd..b85a2d5 100644
+--- a/src/layouts/Layout.vue
++++ b/src/layouts/Layout.vue
+@@ -121,7 +121,7 @@
+         <header v-else class="d-flex flex-wrap justify-content-center pt-2 pb-2 mb-3">
+             <router-link to="/dashboard" class="d-flex align-items-center text-dark text-decoration-none">
+                 <object class="bi" width="40" height="40" data="/icon.svg" />
+-                <span class="fs-4 title ms-2">Uptime Kuma</span>
++                <span class="fs-4 title ms-2">网站可用性监控工作台</span>
+             </router-link>
+         </header>
+ 
+diff --git a/src/pages/NotFound.vue b/src/pages/NotFound.vue
+index 1fbd006..26e5c24 100644
+--- a/src/pages/NotFound.vue
++++ b/src/pages/NotFound.vue
+@@ -7,7 +7,7 @@
+                 class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-dark text-decoration-none"
+             >
+                 <object class="bi me-2 ms-4" width="40" height="40" data="/icon.svg" />
+-                <span class="fs-4 title">Uptime Kuma</span>
++                <span class="fs-4 title">网站可用性监控工作台</span>
+             </router-link>
+         </header>
+ 
+@@ -15,7 +15,7 @@
+         <header v-else class="d-flex flex-wrap justify-content-center pt-2 pb-2 mb-3">
+             <router-link to="/dashboard" class="d-flex align-items-center text-dark text-decoration-none">
+                 <object class="bi" width="40" height="40" data="/icon.svg" />
+-                <span class="fs-4 title ms-2">Uptime Kuma</span>
++                <span class="fs-4 title ms-2">网站可用性监控工作台</span>
+             </router-link>
+         </header>
+ 
+diff --git a/src/pages/Setup.vue b/src/pages/Setup.vue
+index 0e5b09a..3f0bdd7 100644
+--- a/src/pages/Setup.vue
++++ b/src/pages/Setup.vue
+@@ -4,7 +4,7 @@
+             <form @submit.prevent="submit">
+                 <div>
+                     <object width="64" height="64" data="/icon.svg" />
+-                    <div style="font-size: 28px; font-weight: bold; margin-top: 5px">Uptime Kuma</div>
++                    <div style="font-size: 28px; font-weight: bold; margin-top: 5px">网站可用性监控工作台</div>
+                 </div>
+ 
+                 <p class="mt-3">
+diff --git a/src/pages/SetupDatabase.vue b/src/pages/SetupDatabase.vue
+index 264bf82..14a2f3b 100644
+--- a/src/pages/SetupDatabase.vue
++++ b/src/pages/SetupDatabase.vue
+@@ -3,7 +3,7 @@
+         <form @submit.prevent="submit">
+             <div>
+                 <object width="64" height="64" data="/icon.svg" />
+-                <div style="font-size: 28px; font-weight: bold; margin-top: 5px">Uptime Kuma</div>
++                <div style="font-size: 28px; font-weight: bold; margin-top: 5px">网站可用性监控工作台</div>
+             </div>
+ 
+             <div v-if="info.runningSetup" class="mt-5">
+diff --git a/src/util.js b/src/util.js
+index e78ef93..99cc68f 100644
+--- a/src/util.js
++++ b/src/util.js
+@@ -16,7 +16,7 @@ const dayjs_1 = require("dayjs");
+ exports.isDev = process.env.NODE_ENV === "development";
+ exports.isNode = typeof process !== "undefined" && ((_a = process === null || process === void 0 ? void 0 : process.versions) === null || _a === void 0 ? void 0 : _a.node);
+ const dayjs = exports.isNode ? require("dayjs") : dayjs_1.default;
+-exports.appName = "Uptime Kuma";
++exports.appName = "网站可用性监控工作台";
+ exports.DOWN = 0;
+ exports.UP = 1;
+ exports.PENDING = 2;
