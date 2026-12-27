@@ -27,6 +27,28 @@ index 6780082..06d8b0c 100644
  }
  
  export function setAnonymousLocale(lng: string) {
+diff --git a/app/common/Themes.ts b/app/common/Themes.ts
+index f282465..28f17c4 100644
+--- a/app/common/Themes.ts
++++ b/app/common/Themes.ts
+@@ -35,7 +35,7 @@ export function getThemeBackgroundSnippet() {
+   return `
+ <script>
+ try {
+-  function getGristThemeBackgroundSnippet() {
++  function applyThemeBackgroundSnippet() {
+     const useThemes = (window.gristConfig.features || []).includes('themes');
+     if (!useThemes) { return; }
+ 
+@@ -60,7 +60,7 @@ try {
+         document.documentElement.setAttribute('data-grist-theme', theme);
+     }
+   }
+-  getGristThemeBackgroundSnippet();
++  applyThemeBackgroundSnippet();
+ } catch {
+   /* Do nothing. */
+ }
 diff --git a/assets/locales/zh_Hans.client.json b/assets/locales/zh_Hans.client.json
 index 2efe781..b2532ce 100644
 --- a/assets/locales/zh_Hans.client.json
