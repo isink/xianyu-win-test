@@ -168,12 +168,10 @@ try {
         try {
             & npm install --no-fund --no-audit --loglevel=error puppeteer-core@23.11.1 | Out-Host
             Assert ($LASTEXITCODE -eq 0) "npm install puppeteer-core 失败，退出码 $LASTEXITCODE"
-            $env:SI_DEMO_PW = $script:Pw
-            & node (Join-Path $driverDir 'shots.js') $Base $ArtifactDir | Out-Host
+            & node (Join-Path $driverDir 'shots.js') $Base $ArtifactDir $script:Pw | Out-Host
             Assert ($LASTEXITCODE -eq 0) "shots.js 失败，退出码 $LASTEXITCODE"
         } finally {
             Pop-Location
-            Remove-Item Env:SI_DEMO_PW -ErrorAction SilentlyContinue
         }
         Get-ChildItem $ArtifactDir -Filter '*.png' | ForEach-Object { Log "截图: $($_.Name) $($_.Length) B" }
     }

@@ -1,16 +1,15 @@
 // 报价单工作台 商品图自截驱动（Node + puppeteer-core + 系统 Edge）
 // 由 si-shots.ps1 在灌好演示数据后调用：
-//   node shots.js <baseUrl> <outDir>（管理员密码从环境变量 SI_DEMO_PW 读）
+//   node shots.js <baseUrl> <outDir>（管理员密码走 argv 传入）
 // 真实表单登录后逐页截：02 仪表盘 / 03 账单列表 / 04 报价单列表 / 05 客户列表 / 06 新建账单
 // 视口 1360x860 @2x → 2720x1720，与店内既有商品图规格一致。
 const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer-core');
 
-const [base, outDir] = process.argv.slice(2);
-const password = <redacted>
+const [base, outDir, password] = process.argv.slice(2);
 if (!base || !outDir || !password) {
-    console.error('usage: node shots.js <baseUrl> <outDir> with SI_DEMO_PW env');
+    console.error('usage: node shots.js <baseUrl> <outDir> <password>');
     process.exit(2);
 }
 fs.mkdirSync(outDir, { recursive: true });
