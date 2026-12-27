@@ -185,7 +185,7 @@ try {
     }
 
     Step '等 WebView 导航完成并截图主窗口' {
-        Start-Sleep -Seconds 15
+        Start-Sleep -Seconds 60
         Add-Type -AssemblyName UIAutomationClient
         $el = [System.Windows.Automation.AutomationElement]::FromHandle($script:Hwnd)
         Assert ($null -ne $el) 'UIA 取不到主窗口'

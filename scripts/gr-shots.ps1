@@ -116,11 +116,14 @@ try {
         Log '页面断言通过'
     }
 
-    Step 'Edge headless 截图：首页 + 文档页' {
+    Step 'CDP 探针截图：首页 + 文档页（等客户端真正启动完成）' {
         $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
                   'C:\Program Files\Microsoft\Edge\Application\msedge.exe') |
                 Where-Object { Test-Path $_ } | Select-Object -First 1
         Assert ($null -ne $edge) '找不到 msedge.exe'
+        $probe = Join-Path $PSScriptRoot 'gr-cdp-probe.js'
+        Assert (Test-Path $probe) "探针脚本不存在: $probe"
+        $nodeExe = Join-Path $AppDir 'node.exe'
         $base = "http://127.0.0.1:$Port"
         $shots = @(
             @{ Name = 'home.png'; Url = "$base/" },
@@ -128,17 +131,15 @@ try {
         )
         foreach ($s in $shots) {
             $out = Join-Path $ArtifactDir $s.Name
-            $profile = Join-Path $env:TEMP ("edge-gr-" + [IO.Path]::GetFileNameWithoutExtension($s.Name))
-            & $edge --headless=new --disable-gpu --no-sandbox --hide-scrollbars `
-                --window-size=1440,900 --force-device-scale-factor=1 `
-                --virtual-time-budget=30000 --user-data-dir=$profile `
-                --screenshot=$out $s.Url 2>&1 | Out-String | ForEach-Object { Log "edge: $_" }
+            $probeLog = & $nodeExe $probe $edge $s.Url $out 150 2>&1 | Out-String
+            $probeLog -split "`n" | ForEach-Object { if ($_.Trim()) { Log "probe: $($_.Trim())" } }
             Assert (Test-Path $out) "截图未生成: $($s.Name)"
             $len = (Get-Item $out).Length
             Log "截图 $($s.Name): $len 字节"
+            Assert ($probeLog -match 'PROBE_BOOTED') "页面未在 150 秒内完成客户端启动: $($s.Name)（看 probe 日志）"
             Assert ($len -gt 20000) "截图 $($s.Name) 太小（$len 字节），疑似空白页"
         }
-        Log '截图完成（空白页断言通过，视觉核验在下载工件后人工进行）'
+        Log '截图完成（客户端启动断言通过，视觉核验在下载工件后人工进行）'
     }
 
     Log '=== GR 截图 job 通过 ✅ ==='

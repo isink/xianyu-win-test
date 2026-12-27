@@ -2397,7 +2397,7 @@ index 1d6c4b4..088a63f 100644
 +}
 \ No newline at end of file
 diff --git a/static/app.html b/static/app.html
-index 78dd343..a777903 100644
+index 78dd343..45bdb64 100644
 --- a/static/app.html
 +++ b/static/app.html
 @@ -23,38 +23,21 @@
@@ -2421,7 +2421,7 @@ index 78dd343..a777903 100644
 -        <div class='grist-logo-grain grain-cell grain-9'></div>
 -      </div>
 -    </div>
-+    <img src="img/grist.png" alt="" style="max-width: 240px; height: auto;" />
++    <div style="font-size: 30px; font-family: sans-serif; color: #ffffff; letter-spacing: 4px;">数据表格工作台</div>
    </div>
  
    <div id="browser-check-problem" style="display: none;">
