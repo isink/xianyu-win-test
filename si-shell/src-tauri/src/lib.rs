@@ -160,6 +160,8 @@ pub fn run() {
             let mut cmd = Command::new(&php_exe);
             cmd.arg("-n")
                 .arg("-d")
+                .arg("extension_dir=php\\ext")
+                .arg("-d")
                 .arg("zend_extension=php_opcache.dll")
                 .arg("-d")
                 .arg("opcache.enable_cli=1");

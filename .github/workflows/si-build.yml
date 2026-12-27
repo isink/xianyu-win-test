@@ -133,10 +133,12 @@ jobs:
           # 用与壳完全一致的 -n + -d 参数校验随包 PHP 的模块集
           $appPhp = Join-Path $app 'php\php.exe'
           $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_bcmath.dll','php_sodium.dll'
-          $args = @('-n', '-d', 'zend_extension=php_opcache.dll')
+          $args = @('-n', '-d', 'extension_dir=php\ext', '-d', 'zend_extension=php_opcache.dll')
           foreach ($e in $exts) { $args += @('-d', "extension=$e") }
           $args += @('-m')
+          Push-Location $app
           $mods = & $appPhp @args
+          Pop-Location
           Write-Host ($mods -join ', ')
           foreach ($need in 'curl','gd','intl','mbstring','openssl','PDO','pdo_sqlite','sqlite3','soap','sockets','xsl','zip','exif','fileinfo','bcmath','sodium','Zend OPcache') {
             if ($mods -notcontains $need) { throw "随包 PHP 缺模块: $need" }
