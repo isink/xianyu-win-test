@@ -73,6 +73,21 @@ jobs:
           Copy-Item (Join-Path $assets 'apple-touch-icon.png') (Join-Path $work 'src\public\apple-touch-icon.png') -Force
           Write-Host '补丁应用完成，图标已就位，校验通过'
 
+      - name: Composer install first (bun file: deps point into vendor/)
+        shell: pwsh
+        working-directory: si-work/src
+        env:
+          SOLIDINVOICE_ENV: prod
+          SOLIDINVOICE_DEBUG: '0'
+          COMPOSER_ALLOW_SUPERUSER: '1'
+        run: |
+          # package.json 有 7 个 file:vendor/... 依赖（@solidworx/platform、@symfony/ux-* 等），
+          # vendor 不存在时 bun install 必然 ENOENT（run 52056270757 实证），必须先装 composer 依赖
+          composer install --no-dev --no-interaction --optimize-autoloader
+          if ($LASTEXITCODE -ne 0) { throw 'composer install（src）失败' }
+          if (-not (Test-Path 'vendor\solidworx\platform\assets')) { throw 'vendor\solidworx\platform\assets 缺失' }
+          Write-Host 'composer 依赖就位'
+
       - name: Build frontend (bun + webpack encore)
         shell: pwsh
         working-directory: si-work/src
@@ -97,11 +112,7 @@ jobs:
           robocopy $src $app /E /XD node_modules .git var /NFL /NDL /NJH /NJS | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "robocopy 失败: $LASTEXITCODE" }
           $global:LASTEXITCODE = 0
-          Push-Location $app
-          composer install --no-dev --no-interaction --optimize-autoloader
-          if ($LASTEXITCODE -ne 0) { throw 'composer install 失败' }
-          Pop-Location
-          # 本地实证过的坑：post-install 脚本失败时 autoload_runtime.php 会缺失，兜底重生成
+          # vendor 已在 src 阶段装好（--no-dev）并随 robocopy 带入，这里只做校验与兜底
           if (-not (Test-Path (Join-Path $app 'vendor\autoload_runtime.php'))) {
             Write-Host 'autoload_runtime.php 缺失，跑 dump-autoload 兜底'
             Push-Location $app
