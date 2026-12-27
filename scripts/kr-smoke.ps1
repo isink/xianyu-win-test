@@ -237,10 +237,10 @@ try {
         Log "二启服务: $base"
         $loginPage = Wait-Http200 "$base/admin/login" 240
         Assert ($null -ne $loginPage) '二启登录页未返回 200'
-        # 用独立会话走真实表单登录
-        $null = Invoke-WebRequest -Uri "$base/admin/login" -SessionVariable sess -TimeoutSec 30
+        # 用独立会话走真实表单登录（_token 必须取自同一会话的登录页，跨会话会 419）
+        $firstPage = Invoke-WebRequest -Uri "$base/admin/login" -SessionVariable sess -TimeoutSec 30
         $script:Sess = $sess
-        $tok = Get-CsrfToken $loginPage.Content
+        $tok = Get-CsrfToken $firstPage.Content
         $resp = Invoke-WebRequest -Uri "$base/admin/login" -Method Post -WebSession $sess -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
             _token = $tok; email = 'admin@example.com'; password = 'admin123'
         }
