@@ -124,18 +124,21 @@ jobs:
           include-hidden-files: true
           retention-days: 3
 
-      - name: 应用目录放入壳资源并 Tauri 构建（NSIS）
+      - name: 应用目录打包成单文件 zip 放入壳资源并 Tauri 构建（NSIS）
         shell: pwsh
         working-directory: kr-shell
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path 'src-tauri\resources\kr-app' | Out-Null
-          robocopy '..\kr-work\app' 'src-tauri\resources\kr-app' /E /NFL /NDL /NJH /NJS | Out-Null
-          if ($LASTEXITCODE -ge 8) { throw "robocopy 资源失败，退出码 $LASTEXITCODE" }
-          Remove-Item 'src-tauri\resources\kr-app\.gitkeep' -Force -ErrorAction SilentlyContinue
-          if (-not (Test-Path 'src-tauri\resources\kr-app\php\php.exe')) { throw '资源缺 php.exe' }
-          if (-not (Test-Path 'src-tauri\resources\kr-app\artisan')) { throw '资源缺 artisan' }
-          if (-not (Test-Path 'src-tauri\resources\kr-app\app-version.txt')) { throw '资源缺 app-version.txt' }
+          # 单文件 zip 资源：vendor 里有超长文件名（google apiclient-services），
+          # 整树文件资源会撞 NSIS 的 260 字符路径上限；zip 用 store 模式（不压缩，
+          # NSIS 的 LZMA 会再压一次），壳首启时用系统 tar.exe 解压。
+          tar.exe -a --options zip:compression=store -cf 'src-tauri\resources\kr-app.zip' -C '..\kr-work\app' .
+          if ($LASTEXITCODE -ne 0) { throw "tar 打包应用目录失败，退出码 $LASTEXITCODE" }
+          Copy-Item '..\kr-work\app\app-version.txt' 'src-tauri\resources\kr-app-version.txt' -Force
+          $zip = Get-Item 'src-tauri\resources\kr-app.zip'
+          "kr-app.zip 大小: $($zip.Length) 字节"
+          if ($zip.Length -lt 50MB) { throw 'kr-app.zip 异常偏小' }
+          if (-not (Test-Path 'src-tauri\resources\kr-app-version.txt')) { throw '资源缺版本文件' }
           npm install --no-fund --no-audit
           if ($LASTEXITCODE -ne 0) { throw 'npm install 失败' }
           npx tauri build

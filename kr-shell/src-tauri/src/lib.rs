@@ -1,8 +1,9 @@
 // 客户管理工作台 Tauri 壳
 // 逻辑：
 //   数据根目录 = app_data_dir（%APPDATA%\com.kehu.workbench）
-//   应用副本 = <root>\app —— 首次启动（或版本不一致）时从资源目录 kr-app 整树复制
-//   （含随包 PHP 8.4 运行时）；版本升级时保留买家 .env / 数据库 / 上传文件 / installed 标记。
+//   应用副本 = <root>\app —— 首次启动（或版本不一致）时把资源里的 kr-app.zip
+//   整树解压到此（单文件资源避开 NSIS 超长路径限制；含随包 PHP 8.4 运行时）；
+//   版本升级时保留买家 .env / 数据库 / 上传文件 / installed 标记。
 //   首启预装（同步执行，全程写日志）：
 //     写出厂 .env（SQLite 指向副本内 database\database.sqlite）→ artisan key:generate
 //     → artisan migrate --force --seed → 建 public\storage 的 junction
@@ -276,10 +277,11 @@ fn preinstall(app_dir: &Path) {
     }
 }
 
-/// 确保应用副本就位：版本不一致时整树重拷，但保留买家数据。
+/// 确保应用副本就位：资源里是整树打包的 kr-app.zip（单文件资源，避开
+/// NSIS 对超长文件路径的 260 字符限制），首启/升级时用系统 tar.exe 解压。
+/// 版本不一致时整树重解，但保留买家数据。
 fn ensure_app_copy(resource_dir: &Path, app_dir: &Path, root: &Path) {
-    let bundled = resource_dir.join("kr-app");
-    let bundled_version = std::fs::read_to_string(bundled.join("app-version.txt"))
+    let bundled_version = std::fs::read_to_string(resource_dir.join("kr-app-version.txt"))
         .map(|s| s.trim().to_string())
         .unwrap_or_default();
     let version_file = app_dir.join(".kr-version");
@@ -314,9 +316,34 @@ fn ensure_app_copy(resource_dir: &Path, app_dir: &Path, root: &Path) {
         log("buyer data preserved");
     }
     let _ = std::fs::remove_dir_all(app_dir);
-    match copy_dir(&bundled, app_dir) {
-        Ok(()) => log("app copy completed"),
-        Err(e) => log(&format!("app copy FAILED: {e}")),
+    if let Err(e) = std::fs::create_dir_all(app_dir) {
+        log(&format!("create app dir FAILED: {e}"));
+        return;
+    }
+    let zip_path = resource_dir.join("kr-app.zip");
+    log(&format!("extracting {} -> {}", zip_path.display(), app_dir.display()));
+    let out = Command::new("tar.exe")
+        .arg("-xf")
+        .arg(&zip_path)
+        .arg("-C")
+        .arg(app_dir)
+        .output();
+    match out {
+        Ok(o) => {
+            log(&format!("tar extract exit: {}", o.status));
+            if !o.status.success() {
+                log(&format!(
+                    "tar stderr: {}",
+                    String::from_utf8_lossy(&o.stderr).trim()
+                ));
+            }
+        }
+        Err(e) => log(&format!("tar spawn FAILED: {e}")),
+    }
+    if app_dir.join("artisan").exists() {
+        log("app extract completed (artisan present)");
+    } else {
+        log("WARNING: artisan missing after extract");
     }
     if had_data {
         let saved_env = preserve.join(".env");
