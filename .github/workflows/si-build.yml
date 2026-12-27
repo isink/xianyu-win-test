@@ -151,6 +151,8 @@ jobs:
         with:
           name: si-app
           path: si-work/app
+          # .env 等隐藏文件默认被 upload-artifact 排除，应用启动离不开 .env（run 52070157586 实证）
+          include-hidden-files: true
           retention-days: 3
 
       - name: Place app into Tauri resources
