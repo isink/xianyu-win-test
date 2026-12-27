@@ -109,17 +109,45 @@ async function fetchJson(u) {
     const booted = !!(lastState && lastState.logoGone && lastState.text && lastState.text.length > 0);
     console.log(booted ? "PROBE_BOOTED" : "PROBE_TIMEOUT", "lastState:", JSON.stringify(lastState));
 
-    // 关掉新手导览浮窗（OnBoardingPopups 的关闭按钮带 data-test-id="close"），让截图露出表格本体
+    // 关掉新手导览浮窗，让截图露出表格本体：浮窗渲染比首屏稍晚，轮询找关闭钮；
+    // 找不到就按浮窗卡片（带「下一个/Next」按钮的卡片）右上角坐标点关闭。
     try {
-      const r = await send("Runtime.evaluate", {
-        expression: `(() => {
-          const el = document.querySelector('[data-test-id="close"], [data-testid="close"]');
-          if (el) { el.click(); return 'clicked'; }
-          return 'not-found';
-        })()`,
-        returnByValue: true,
-      });
-      console.log("[tour dismiss]", r.result && r.result.value);
+      let dismissed = "not-found";
+      for (let i = 0; i < 6 && dismissed === "not-found"; i++) {
+        const r = await send("Runtime.evaluate", {
+          expression: `(() => {
+            const el = document.querySelector('[data-test-id="close"], [data-testid="close"]');
+            if (el) { el.click(); return 'clicked-selector'; }
+            const btns = [...document.querySelectorAll('button, a, div')];
+            const nextBtn = btns.find(b => /^(下一个|Next)$/.test((b.textContent || '').trim()));
+            if (nextBtn) {
+              let card = nextBtn;
+              for (let k = 0; k < 6 && card; k++) {
+                card = card.parentElement;
+                if (card && card.querySelectorAll('p, div').length > 2) {
+                  const rect = card.getBoundingClientRect();
+                  if (rect.width > 200 && rect.height > 80) {
+                    return JSON.stringify({ card: [rect.right - 22, rect.top + 22] });
+                  }
+                }
+              }
+            }
+            return 'not-found';
+          })()`,
+          returnByValue: true,
+        });
+        const val = r.result && r.result.value;
+        if (val === "clicked-selector") {
+          dismissed = val;
+        } else if (val && val.startsWith("{")) {
+          const pt = JSON.parse(val).card;
+          await send("Input.dispatchMouseEvent", { type: "mousePressed", x: pt[0], y: pt[1], button: "left", clickCount: 1 });
+          await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: pt[0], y: pt[1], button: "left", clickCount: 1 });
+          dismissed = "clicked-coords";
+        }
+        if (dismissed === "not-found") { await sleep(2000); }
+      }
+      console.log("[tour dismiss]", dismissed);
       await sleep(1500);
     } catch (e) {
       console.log("[tour dismiss err]", String(e).slice(0, 200));

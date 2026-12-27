@@ -91,14 +91,29 @@ function Get-ServiceNodeProcs {
         Where-Object { $_.Path -and $_.Path -match 'grist-app' }
 }
 
+function Test-SigninChain([int]$Port, [string]$Jar) {
+    $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 20 -c $Jar -b $Jar -o NUL -w '%{http_code}' "http://127.0.0.1:$Port/signin" 2>$null
+    return ($LASTEXITCODE -eq 0 -and $code -eq '200')
+}
+
 function Wait-ServicePort([int]$TimeoutSec) {
+    # 教训（run 8–13）：node 进程组里还有个随机高位端口的「插件服务」，
+    # 只按监听顺序取第一个端口会误中它（它不服务主界面、/o/docs/ 会自重定向）。
+    # 必须逐个候选端口实测 /signin 链，通的才是主服务。壳优先用 8484..8493。
+    $jar = Join-Path $env:TEMP ('gr-port-probe-{0}.cookies' -f [guid]::NewGuid().ToString('N'))
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
-        Start-Sleep -Seconds 3
+        $ports = @()
         foreach ($svc in (Get-ServiceNodeProcs)) {
             $conns = Get-NetTCPConnection -OwningProcess $svc.Id -State Listen -ErrorAction SilentlyContinue
-            if ($conns) { return ($conns | Select-Object -First 1).LocalPort }
+            foreach ($c in $conns) { if ($ports -notcontains $c.LocalPort) { $ports += $c.LocalPort } }
         }
+        $ordered = @($ports | Where-Object { $_ -ge 8484 -and $_ -le 8493 }) +
+                   @($ports | Where-Object { $_ -lt 8484 -or $_ -gt 8493 })
+        foreach ($p in $ordered) {
+            if (Test-SigninChain $p $jar) { Log "主服务端口确认: $p（/signin 链 200）"; return $p }
+        }
+        Start-Sleep -Seconds 3
     }
     return 0
 }
