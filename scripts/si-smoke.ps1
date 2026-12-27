@@ -88,9 +88,8 @@ function Save-WindowScreenshot([IntPtr]$Hwnd, [string]$OutPath) {
 
 $script:PhpArgs = $null
 function Get-PhpArgs([string]$AppDir) {
-    $extDir = Join-Path $AppDir 'php\ext'
     $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_bcmath.dll','php_sodium.dll'
-    $a = @('-n', '-d', "extension_dir=$extDir", '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
+    $a = @('-n', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
     foreach ($e in $exts) { $a += @('-d', "extension=$e") }
     return $a
 }
@@ -211,6 +210,8 @@ try {
         Assert ($null -ne $page) '向导页未在 240 秒内返回 200'
         $page.Content | Out-File -FilePath $WizardPath -Encoding UTF8
         Log "向导页最终地址: $($page.BaseResponse.RequestMessage.RequestUri)"
+        Assert ($page.Content -notmatch 'Fatal error') '向导页是 PHP 致命错误页'
+        Assert ($page.Content -match '欢迎使用|开始安装|系统要求') '向导页没有向导文案（疑似错误页）'
         Assert ($page.Content -match '报价单工作台') '向导页不含报价单工作台'
         Assert ($page.Content -notmatch 'SolidInvoice') '向导页里仍有原品牌名 SolidInvoice'
         Log '向导页中文与品牌断言通过'
@@ -234,7 +235,8 @@ try {
         $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite', '--database-name=solidinvoice',
                    '--admin-email=admin@test.local', "--admin-password=$pw", '--locale=zh_CN',
                    '--application-url=http://127.0.0.1:8765', '--disable-telemetry')
-        $out = & $script:PhpPath @args 2>&1 | Out-String
+        Push-Location $script:AppDir
+        try { $out = & $script:PhpPath @args 2>&1 | Out-String } finally { Pop-Location }
         $out | Out-Host
         Add-Content -Path $ResultLog -Value $out -Encoding UTF8
         Assert ($LASTEXITCODE -eq 0) "CLI 预装失败，退出码 $LASTEXITCODE"

@@ -51,9 +51,8 @@ $script:SvcProc = $null
 $script:Pw = 'Test1234' + [char]33
 
 function Get-PhpArgs {
-    $extDir = Join-Path $AppDir 'php\ext'
     $exts = 'php_curl.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_soap.dll','php_sockets.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_fileinfo.dll','php_bcmath.dll','php_sodium.dll'
-    $a = @('-n', '-d', "extension_dir=$extDir", '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
+    $a = @('-n', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
     foreach ($e in $exts) { $a += @('-d', "extension=$e") }
     return $a
 }
@@ -75,7 +74,7 @@ try {
         $env:SOLIDINVOICE_ENABLE_TELEMETRY = '0'
         $env:SOLIDINVOICE_AFFILIATE_PROGRAM_ENABLED = '0'
         $args = Get-PhpArgs
-        $args += @('-S', "127.0.0.1:$Port", '-t', (Join-Path $AppDir 'public'), (Join-Path $AppDir 'router.php'))
+        $args += @('-S', "127.0.0.1:$Port", '-t', 'public', 'router.php')
         $script:SvcProc = Start-Process -FilePath $PhpExe -ArgumentList $args -WorkingDirectory $AppDir -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput $SvcLog -RedirectStandardError (Join-Path $ArtifactDir 'service-err.log')
         $deadline = (Get-Date).AddSeconds(240)
@@ -98,7 +97,8 @@ try {
         $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite', '--database-name=solidinvoice',
                    '--admin-email=admin@test.local', "--admin-password=$($script:Pw)", '--locale=zh_CN',
                    "--application-url=$Base", '--disable-telemetry')
-        $out = & $PhpExe @args 2>&1 | Out-String
+        Push-Location $AppDir
+        try { $out = & $PhpExe @args 2>&1 | Out-String } finally { Pop-Location }
         $out | Out-Host
         Assert ($LASTEXITCODE -eq 0) "CLI 预装失败，退出码 $LASTEXITCODE"
         Assert (Test-Path (Join-Path $ConfigDir 'db\solidinvoice.db')) '数据库未生成'
@@ -149,7 +149,8 @@ try {
     Step '灌演示数据（dummy-data）' {
         $args = Get-PhpArgs
         $args += @('bin\console', 'solidinvoice:dummy-data:load')
-        $out = & $PhpExe @args 2>&1 | Out-String
+        Push-Location $AppDir
+        try { $out = & $PhpExe @args 2>&1 | Out-String } finally { Pop-Location }
         $out | Out-Host
         Assert ($LASTEXITCODE -eq 0) "dummy-data 失败，退出码 $LASTEXITCODE"
         Log '演示数据已灌入'

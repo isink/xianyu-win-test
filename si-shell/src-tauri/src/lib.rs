@@ -1,9 +1,9 @@
 // 报价单工作台 Tauri 壳
 // 逻辑：setup 时从资源目录定位随包的 PHP 运行时与应用本体
 // （si-app/php/php.exe + si-app/public/index.php），用 std::process::Command 拉起：
-//   php.exe -n -d extension_dir=<si-app/php/ext> -d extension=...（扩展集见下方）
-//           -S 127.0.0.1:<port> -t <si-app>/public <si-app>/router.php
-//   工作目录 = si-app 目录
+//   php.exe -n -d zend_extension=php_opcache.dll -d extension=...（扩展集见下方，只给文件名）
+//           -S 127.0.0.1:<port> -t public router.php
+//   工作目录 = si-app 目录（路径一律相对/ASCII-only，原因见 run() 内的注释）
 //   环境变量 SOLIDINVOICE_ENV=prod、SOLIDINVOICE_DEBUG=0、SOLIDINVOICE_LOCALE=zh_CN
 //           SOLIDINVOICE_CONFIG_DIR=<app_data_dir>（数据库与安装配置只落本机自有目录）
 //           SOLIDINVOICE_ENABLE_TELEMETRY=0、SOLIDINVOICE_AFFILIATE_PROGRAM_ENABLED=0
@@ -142,7 +142,6 @@ pub fn run() {
                 .expect("cannot resolve resource_dir");
             let app_dir = resource_dir.join("si-app");
             let php_exe = app_dir.join("php").join("php.exe");
-            let ext_dir = app_dir.join("php").join("ext");
             log(&format!(
                 "php exe: {} (exists: {})",
                 php_exe.display(),
@@ -152,15 +151,16 @@ pub fn run() {
             let port = pick_port();
             log(&format!("chosen port: {port}"));
 
+            // ⚠️ Windows + 中文安装路径（%LOCALAPPDATA%\报价单工作台\…）下，
+            // 凡经 argv 传给 php.exe 的绝对路径都会被 PHP 按 ANSI 代码页转码损坏
+            // （中文变 ????，扩展 DLL 与 router 全部打不开，run 52057599511 实证）。
+            // 对策：argv 只出现纯 ASCII——extension 只给文件名（PHP 按 exe 所在目录
+            // 推导默认 extension_dir=<php>\ext，宽字符路径内部解析无损），
+            // docroot 与 router 给相对路径，靠 current_dir 解析。
             let mut cmd = Command::new(&php_exe);
             cmd.arg("-n")
                 .arg("-d")
-                .arg(format!("extension_dir={}", ext_dir.to_string_lossy()))
-                .arg("-d")
-                .arg(format!(
-                    "zend_extension={}",
-                    ext_dir.join("php_opcache.dll").to_string_lossy()
-                ))
+                .arg("zend_extension=php_opcache.dll")
                 .arg("-d")
                 .arg("opcache.enable_cli=1");
             for ext in PHP_EXTS {
@@ -169,8 +169,8 @@ pub fn run() {
             cmd.arg("-S")
                 .arg(format!("127.0.0.1:{port}"))
                 .arg("-t")
-                .arg(app_dir.join("public"))
-                .arg(app_dir.join("router.php"))
+                .arg("public")
+                .arg("router.php")
                 .current_dir(&app_dir)
                 .env("SOLIDINVOICE_ENV", "prod")
                 .env("SOLIDINVOICE_DEBUG", "0")
