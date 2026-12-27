@@ -100,7 +100,7 @@ fn health_ok(port: u16) -> bool {
 }
 
 /// 随包 PHP 需要启用的扩展（与云机装配阶段 php -m 校验清单保持一致）。
-const PHP_EXTS: [&str; 13] = [
+const PHP_EXTS: [&str; 15] = [
     "php_curl.dll",
     "php_gd.dll",
     "php_intl.dll",
@@ -114,6 +114,8 @@ const PHP_EXTS: [&str; 13] = [
     "php_zip.dll",
     "php_exif.dll",
     "php_fileinfo.dll",
+    "php_bcmath.dll",
+    "php_sodium.dll",
 ];
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
