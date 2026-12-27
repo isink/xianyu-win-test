@@ -2374,6 +2374,53 @@ index 1d6c4b4..088a63f 100644
 -}
 +}
 \ No newline at end of file
+diff --git a/static/app.html b/static/app.html
+index 78dd343..a777903 100644
+--- a/static/app.html
++++ b/static/app.html
+@@ -23,38 +23,21 @@
+ <body>
+   <!-- INSERT WARNING -->
+   <div id='grist-logo-wrapper'>
+-    <div class='grist-logo'>
+-      <div class='grist-logo-head'>
+-        <div class='grist-logo-grain grain-empty'></div>
+-        <div class='grist-logo-grain grain-col grain-flip grain-2'></div>
+-        <div class='grist-logo-grain grain-col grain-3'></div>
+-      </div>
+-      <div class='grist-logo-row'>
+-        <div class='grist-logo-grain grain-row grain-flip grain-4'></div>
+-        <div class='grist-logo-grain grain-cell grain-flip grain-5'></div>
+-        <div class='grist-logo-grain grain-cell grain-6'></div>
+-      </div>
+-      <div class='grist-logo-row'>
+-        <div class='grist-logo-grain grain-row grain-flip grain-7'></div>
+-        <div class='grist-logo-grain grain-cell grain-flip grain-8'></div>
+-        <div class='grist-logo-grain grain-cell grain-9'></div>
+-      </div>
+-    </div>
++    <img src="img/grist.png" alt="" style="max-width: 240px; height: auto;" />
+   </div>
+ 
+   <div id="browser-check-problem" style="display: none;">
+     <table class="browser-check-wrapper"><tr>
+       <td class="browser-check-message">
+         <span class="browser-check-desktop">
+-          Grist works best on modern Firefox or Chrome.
++          数据表格工作台在新版 Firefox 或 Chrome 浏览器中体验最佳。
+         </span>
+         <span class="browser-check-mobile">
+-          Grist mobile works best on modern Firefox, Chrome, or Safari.
++          数据表格工作台移动端在新版 Firefox、Chrome 或 Safari 中体验最佳。
+         </span>
+-        <a href="https://support.getgrist.com/browser-support" target="_blank">Learn more</a>
+       </td>
+       <td>
+-        <div class="browser-check-close" id="browser-check-problem-dismiss">Dismiss</div>
++        <div class="browser-check-close" id="browser-check-problem-dismiss">关闭</div>
+       </td>
+     </tr></table>
+   </div>
 diff --git a/static/form.html b/static/form.html
 index cd5a28c..c400334 100644
 --- a/static/form.html
