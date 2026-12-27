@@ -109,6 +109,8 @@ jobs:
           Remove-Item (Join-Path $dest '.gitkeep') -ErrorAction SilentlyContinue
           robocopy 'uk-work/app' $dest /E /NFL /NDL /NJH /NJS | Out-Null
           if ($LASTEXITCODE -ge 8) { throw "robocopy 失败: $LASTEXITCODE" }
+          # robocopy 成功也返回 1，GHA pwsh 步骤会拿残留的 $LASTEXITCODE 判失败，必须清零
+          $global:LASTEXITCODE = 0
           if (-not (Test-Path (Join-Path $dest 'node.exe'))) { throw '资源目录缺少 node.exe' }
           if (-not (Test-Path (Join-Path $dest 'server\server.js'))) { throw '资源目录缺少 server\server.js' }
           Write-Host '应用已就位进 Tauri 资源目录'
