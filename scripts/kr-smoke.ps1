@@ -6,13 +6,15 @@
 # 预装：写 .env / 迁移种子 / 建 junction / installed 标记）→ 服务监听 →
 # 登录页中文与零品牌断言 → storage 探针（junction 生效）→ 关窗停服 →
 # 二启 + HTTP 登录（出厂管理员）→ 仪表盘断言 → 建联系人/组织/线索（HTTP 表单）
-# → 数据库探针核对 → 主窗口截图 → 关窗停服。
+# → 数据库探针核对 → PDF 中文字体断言（探针建中文报价单 → 导出报价单/仪表盘 PDF
+# → 断言嵌入 NotoSansSC 子集、体积正常）→ 主窗口截图 → 关窗停服。
 
 [CmdletBinding()]
 param(
     [string]$BundleDir   = (Join-Path $PSScriptRoot '..\kr-shell\src-tauri\target\release\bundle\nsis'),
     [string]$ArtifactDir = (Join-Path $PSScriptRoot '..\artifacts\kr-tauri'),
-    [string]$ProbePhp    = (Join-Path $PSScriptRoot 'kr-probe.php')
+    [string]$ProbePhp    = (Join-Path $PSScriptRoot 'kr-probe.php'),
+    [string]$PdfProbePhp = (Join-Path $PSScriptRoot 'kr-pdf-probe.php')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -299,6 +301,33 @@ try {
             Log "网格端点 $ep -> 200"
         }
         Log '数据网格端点断言通过'
+    }
+
+    Step 'PDF 中文断言：报价单/仪表盘 PDF 嵌入 Noto Sans SC 子集（防 §4.4 缺陷回归）' {
+        $base = $script:Base; $sess = $script:Sess
+        # 探针在应用副本里建一张中文报价单（模型层；HTTP 表单建单过于复杂，本地冒烟已验证此法）
+        $args = Get-PhpArgs
+        $args += @($PdfProbePhp, ($script:AppCopy -replace '\\', '/'))
+        Push-Location $script:AppCopy
+        try { $out = & $script:PhpPath @args 2>&1 | Out-String } finally { Pop-Location }
+        Log "PDF 探针输出: $out"
+        Assert ($LASTEXITCODE -eq 0) "PDF 探针失败，退出码 $LASTEXITCODE"
+        $qid = ($out | ConvertFrom-Json).quote_id
+        Assert ($qid -ge 1) "报价单 id 异常: $qid"
+        Invoke-WebRequest -Uri "$base/admin/quotes/print/$qid" -WebSession $sess -TimeoutSec 60 -OutFile (Join-Path $ArtifactDir 'quote.pdf')
+        Invoke-WebRequest -Uri "$base/admin/dashboard/export-pdf" -WebSession $sess -TimeoutSec 60 -OutFile (Join-Path $ArtifactDir 'dashboard.pdf')
+        foreach ($name in 'quote.pdf', 'dashboard.pdf') {
+            $p = Join-Path $ArtifactDir $name
+            $bytes = [IO.File]::ReadAllBytes($p)
+            Assert ($bytes.Length -gt 15000) "$name 太小（$($bytes.Length) 字节），疑似不是有效 PDF（可能 500 页）"
+            Assert ($bytes.Length -lt 5MB) "$name 太大（$($bytes.Length) 字节），字体子集化可能失效（全量嵌入约 13MB）"
+            $head = [Text.Encoding]::ASCII.GetString($bytes, 0, 5)
+            Assert ($head -eq '%PDF-') "$name 不是 PDF（头部: $head）"
+            $raw = [Text.Encoding]::ASCII.GetString($bytes)
+            Assert ($raw.Contains('NotoSansSC')) "$name 未嵌入 NotoSansSC 字体（中文会变问号）"
+            Log "$name 断言通过（$($bytes.Length) 字节，含 NotoSansSC）"
+        }
+        Log 'PDF 中文字体断言通过'
     }
 
     Step '等 WebView 导航完成并截图' {

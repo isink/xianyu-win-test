@@ -537,6 +537,81 @@ index a859e61..7b7f9de 100644
      <script
          src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.6.2/tinymce.min.js"
          integrity="sha384-NjD7Hj+XpRBVk0A/j+d7Kh0xbyxAq95RK6cAaDiV4U04K8h8paDAQFpsXJzt7ZwC"
+diff --git a/packages/Webkul/Admin/src/Resources/views/dashboard/pdf.blade.php b/packages/Webkul/Admin/src/Resources/views/dashboard/pdf.blade.php
+index 16c461f..9837c47 100644
+--- a/packages/Webkul/Admin/src/Resources/views/dashboard/pdf.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/dashboard/pdf.blade.php
+@@ -34,9 +34,32 @@
+                     'bold' => 'DejaVu Sans',
+                 ];
+             }
++
++            if (str_starts_with($locale, 'zh')) {
++                $fontFamily = [
++                    'regular' => 'Noto Sans SC',
++                    'bold' => 'Noto Sans SC',
++                ];
++            }
+         @endphp
+ 
+         <style type="text/css">
++            @if (str_starts_with($locale, 'zh'))
++                @font-face {
++                    font-family: 'Noto Sans SC';
++                    src: url('{{ str_replace('\\', '/', public_path('fonts/NotoSansSC-Regular.ttf')) }}') format('truetype');
++                    font-weight: normal;
++                    font-style: normal;
++                }
++
++                @font-face {
++                    font-family: 'Noto Sans SC';
++                    src: url('{{ str_replace('\\', '/', public_path('fonts/NotoSansSC-Bold.ttf')) }}') format('truetype');
++                    font-weight: bold;
++                    font-style: normal;
++                }
++            @endif
++
+             * {
+                 margin: 0;
+                 padding: 0;
+diff --git a/packages/Webkul/Admin/src/Resources/views/quotes/pdf.blade.php b/packages/Webkul/Admin/src/Resources/views/quotes/pdf.blade.php
+index c82ce17..5c18b1d 100755
+--- a/packages/Webkul/Admin/src/Resources/views/quotes/pdf.blade.php
++++ b/packages/Webkul/Admin/src/Resources/views/quotes/pdf.blade.php
+@@ -34,10 +34,33 @@
+                     'bold' => 'DejaVu Sans',
+                 ];
+             }
++
++            if (str_starts_with($locale, 'zh')) {
++                $fontFamily = [
++                    'regular' => 'Noto Sans SC',
++                    'bold' => 'Noto Sans SC',
++                ];
++            }
+         @endphp
+ 
+         <!-- lang supports inclusion -->
+         <style type="text/css">
++            @if (str_starts_with($locale, 'zh'))
++                @font-face {
++                    font-family: 'Noto Sans SC';
++                    src: url('{{ str_replace('\\', '/', public_path('fonts/NotoSansSC-Regular.ttf')) }}') format('truetype');
++                    font-weight: normal;
++                    font-style: normal;
++                }
++
++                @font-face {
++                    font-family: 'Noto Sans SC';
++                    src: url('{{ str_replace('\\', '/', public_path('fonts/NotoSansSC-Bold.ttf')) }}') format('truetype');
++                    font-weight: bold;
++                    font-style: normal;
++                }
++            @endif
++
+             * {
+                 margin: 0;
+                 padding: 0;
 diff --git a/packages/Webkul/Admin/src/Resources/views/sessions/forgot-password.blade.php b/packages/Webkul/Admin/src/Resources/views/sessions/forgot-password.blade.php
 index 5bbfdfc..eec4ae6 100644
 --- a/packages/Webkul/Admin/src/Resources/views/sessions/forgot-password.blade.php
@@ -645,6 +720,18 @@ index d6a5b65..3b036b8 100644
      }
  
      /**
+diff --git a/packages/Webkul/Core/src/Traits/PDFHandler.php b/packages/Webkul/Core/src/Traits/PDFHandler.php
+index bae2695..7811ba1 100644
+--- a/packages/Webkul/Core/src/Traits/PDFHandler.php
++++ b/packages/Webkul/Core/src/Traits/PDFHandler.php
+@@ -43,6 +43,7 @@ protected function downloadPDF(string $html, ?string $fileName = null)
+         return Pdf::loadHTML($this->adjustArabicAndPersianContent($html))
+             ->setPaper('A4', 'portrait')
+             ->set_option('defaultFont', 'Courier')
++            ->set_option('isFontSubsettingEnabled', true)
+             ->download($fileName.'.pdf');
+     }
+ 
 diff --git a/packages/Webkul/DataGrid/src/DataGrid.php b/packages/Webkul/DataGrid/src/DataGrid.php
 index a627f13..7d13f40 100644
 --- a/packages/Webkul/DataGrid/src/DataGrid.php
@@ -972,3 +1059,10 @@ index 0000000..17e7993
 +}
 +
 +require_once $publicPath.'/index.php';
+diff --git a/storage/fonts/.gitkeep b/storage/fonts/.gitkeep
+new file mode 100644
+index 0000000..c2b636b
+--- /dev/null
++++ b/storage/fonts/.gitkeep
+@@ -0,0 +1 @@
++# dompdf 字体度量缓存目录：@font-face 注册的字体（如 Noto Sans SC）首次生成 PDF 时会在此写入 .ufm 度量与字体副本，目录必须存在，否则 PDF 导出报 500。

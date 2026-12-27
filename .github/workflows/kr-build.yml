@@ -3,7 +3,7 @@ name: kr-build
 # 客户管理工作台（Krayin v2.2.8 本地化版）Windows 云机验证：
 #   build-and-smoke：下上游 v2.2.8 → 打 kr-src.patch（汉化/去品牌/SQLite/router）
 #     → composer install --no-dev → 瘦身裁剪（见制作记录 §4：google 服务只留 PeopleService/Oauth2、
-#       ar-php 删 docs/examples/phar、mpdf 字体只留 DejaVu、public/fonts 清空、vendor 清扫、php 目录去工具）
+#       ar-php 删 docs/examples/phar、mpdf 字体只留 DejaVu、public/fonts 只留 NotoSansSC 两款（PDF 中文字体，§5）、vendor 清扫、php 目录去工具）
 #     → 暂存应用目录（剔除开发态）→ 随包 PHP 8.4
 #     → Tauri NSIS 打包 → kr-smoke.ps1（安装/首启预装/junction/登录/CRM 主线/关窗停服）
 #   screenshots：应用目录产物 → kr-shots.ps1（预装+演示数据+puppeteer 截 5 张商品图）
@@ -97,8 +97,11 @@ jobs:
           # 3) mpdf ttfonts：只留默认字体族 DejaVu 全系（mpdf 仅 ar/he locale 路径用；zh 走 dompdf）
           Get-ChildItem 'vendor\mpdf\mpdf\ttfonts' -File | Where-Object { $_.Name -notlike 'DejaVu*' } | Remove-Item -Force
           if (-not (Test-Path 'vendor\mpdf\mpdf\ttfonts\DejaVuSans.ttf')) { throw 'DejaVuSans 被误删' }
-          # 4) public/fonts：无任何代码/样式引用
-          Remove-Item 'public\fonts\*.ttf' -Force -ErrorAction SilentlyContinue
+          # 4) public/fonts：只保留 NotoSansSC 两款（PDF 中文字体，blade @font-face 引用，见制作记录 §5），其余无引用
+          Get-ChildItem 'public\fonts' -Filter '*.ttf' -File |
+              Where-Object { $_.Name -notin @('NotoSansSC-Regular.ttf','NotoSansSC-Bold.ttf') } | Remove-Item -Force
+          if (-not (Test-Path 'public\fonts\NotoSansSC-Regular.ttf')) { throw 'NotoSansSC-Regular 被误删' }
+          if (-not (Test-Path 'public\fonts\NotoSansSC-Bold.ttf')) { throw 'NotoSansSC-Bold 被误删' }
           # 5) vendor 通用清扫：tests/docs/examples/.github
           $names = @('tests','Tests','test','docs','examples','example','.github')
           @(Get-ChildItem 'vendor' -Directory -Recurse -Force | Where-Object { $names -contains $_.Name }) |
@@ -127,7 +130,7 @@ jobs:
               $d = "kr-work\app\storage\framework\$sub"
               if (Test-Path $d) { Get-ChildItem $d -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
           }
-          [IO.File]::WriteAllText("$PWD\kr-work\app\app-version.txt", "2.2.8-2`n", (New-Object System.Text.UTF8Encoding($false)))
+          [IO.File]::WriteAllText("$PWD\kr-work\app\app-version.txt", "2.2.8-3`n", (New-Object System.Text.UTF8Encoding($false)))
           if (Test-Path 'kr-work\app\.env') { throw '.env 漏进暂存目录' }
           if (-not (Test-Path 'kr-work\app\artisan')) { throw '暂存目录缺 artisan' }
           if (-not (Test-Path 'kr-work\app\router.php')) { throw '暂存目录缺 router.php' }
