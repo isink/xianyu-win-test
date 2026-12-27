@@ -1,0 +1,11 @@
+{
+  "name": "biaoge-gongzuotai-shell",
+  "version": "1.7.23",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

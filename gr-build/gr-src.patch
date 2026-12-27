@@ -1,0 +1,2454 @@
+diff --git a/app/client/lib/localization.ts b/app/client/lib/localization.ts
+index 6780082..06d8b0c 100644
+--- a/app/client/lib/localization.ts
++++ b/app/client/lib/localization.ts
+@@ -69,13 +69,21 @@ export function detectCurrentLang() {
+   const detected = userLocale ||
+     document.cookie.match(/grist_user_locale=([^;]+)/)?.[1] ||
+     window.navigator.language ||
+-    "en";
++    "zh-Hans";
+   const supportedList = supportedLngs ?? ["en"];
+   // If we have this language in the list (or more general version) mark it as selected.
+   // Compare languages in lower case, as navigator.language can return en-US, en-us (for older Safari).
+   const selected = supportedList.find(supported => supported.toLowerCase() === detected.toLowerCase()) ??
+-    supportedList.find(supported => supported === detected.split(/[-_]/)[0]) ?? "en";
+-  return selected;
++    supportedList.find(supported => supported === detected.split(/[-_]/)[0]) ?? null;
++  if (selected) {
++    return selected;
++  }
++  // 本地版定版：中文环境（zh-CN 等）映射到简体中文，其他情况也默认简体中文。
++  const isTraditional = /hant|tw|hk|mo/i.test(detected);
++  const preferred = isTraditional ? "zh-Hant" : "zh-Hans";
++  return supportedList.find(supported => supported === preferred) ??
++    supportedList.find(supported => supported.toLowerCase().startsWith("zh")) ??
++    "en";
+ }
+ 
+ export function setAnonymousLocale(lng: string) {
+diff --git a/assets/locales/zh_Hans.client.json b/assets/locales/zh_Hans.client.json
+index 2efe781..b2532ce 100644
+--- a/assets/locales/zh_Hans.client.json
++++ b/assets/locales/zh_Hans.client.json
+@@ -69,7 +69,11 @@
+         "Permission to access the document in full by unrestricted users": "允许不受限制的用户访问完整文档",
+         "Restrict non-Owners from copying or downloading the full document. Note: this only affects users without read restrictions, since others will be restricted regardless of this setting.": "限制非所有者复制或下载完整文档。注意：这仅影响无读取限制的用户，因为其他人无论如何都会受到限制。",
+         "Special rules for templates": "模板的特殊规则",
+-        "This options should be off if Editors' access is to be limited. ": "如果编辑器的访问权限要受限，这个选项应该关闭。 "
++        "This options should be off if Editors' access is to be limited. ": "如果编辑器的访问权限要受限，这个选项应该关闭。 ",
++        "## Access Rules\n\nBasic access to this document is controlled using the 'Manage Users' option in the 'Share' menu, where you can assign collaborator roles such as Owner, Editor, or Viewer.\n\nFor more granular control, you can create Access Rules to limit who can view or edit specific\ntables, columns, or rows — useful for sensitive data or role-based permissions.\n[Learn more.]({{helpAccessRules}})": "## 访问规则\n\n本文档的基本访问权限通过「分享」菜单中的「管理用户」选项控制，您可以在那里为协作者分配所有者、编辑者或查看者等角色。\n\n如需更精细的控制，您可以创建访问规则，限制谁可以查看或编辑特定的表、列或行——适用于敏感数据或基于角色的权限管理。\n[了解更多。]({{helpAccessRules}})",
++        "Allow Editors to edit structure (e.g. modify and delete tables and columns, and edit formulas, pages, widgets, and settings).  Important: if checked, Editors may be able to bypass table and column access rules, and to read and change all data!": "允许编辑者编辑结构（例如修改和删除表与列，以及编辑公式、页面、组件和设置）。重要提示：勾选后，编辑者可能绕过表和列的访问规则，并读取和更改所有数据！",
++        "Dismiss.": "忽略。",
++        "This option should be off unless you trust Editors as you would Owners on this document. ": "除非您对编辑者的信任程度与所有者相同，否则此选项应保持关闭。"
+     },
+     "AccountPage": {
+         "API": "API",
+@@ -86,7 +90,7 @@
+         "Save": "保存",
+         "Theme": "主题",
+         "Two-factor authentication": "双因素身份验证",
+-        "Two-factor authentication is an extra layer of security for your Grist account designed to ensure that you're the only person who can access your account, even if someone knows your password.": "双因素身份验证是您的Grist帐户的额外安全层，旨在确保您是唯一可以访问您的帐户的人，即使有人知道您的密码。",
++        "Two-factor authentication is an extra layer of security for your Grist account designed to ensure that you're the only person who can access your account, even if someone knows your password.": "双因素身份验证是您的本软件帐户的额外安全层，旨在确保您是唯一可以访问您的帐户的人，即使有人知道您的密码。",
+         "Language": "语言",
+         "Basic info": "基本信息",
+         "Developer": "开发者",
+@@ -94,7 +98,15 @@
+         "Profile": "简介",
+         "Enterprise": "企业",
+         "OAuth apps": "OAuth应用程序",
+-        "Accessibility": "无障碍设置"
++        "Accessibility": "无障碍设置",
++        "OAuth apps let you connect external integrations to this Grist server with more security and convenience than when using API keys.\n\nOAuth apps are available with the [full version of Grist]({{fullGrist}}).": "OAuth 应用可让您将外部集成连接到本机服务，比使用 API 密钥更安全、更方便。\n\nOAuth 应用在[完整版]({{full本软件}})中提供。",
++        "No usage data to show.": "暂无用量数据可显示。",
++        "Personal site": "个人站点",
++        "Usage summary": "用量汇总",
++        "You have **{{left}} of {{limit}}** monthly **API** calls left": "您本月还剩 **{{left}} / {{limit}}** 次 **API** 调用",
++        "You have **{{left}} of {{limit}}** one time **AI Assistant** credits left": "您还剩 **{{left}} / {{limit}}** 次一次性 **AI 助手**额度",
++        "You have **{{limit}}** monthly **API** calls": "您每月有 **{{limit}}** 次 **API** 调用",
++        "You have **{{limit}}** one time **AI Assistant** credits": "您有 **{{limit}}** 次一次性 **AI 助手**额度"
+     },
+     "CodeEditorPanel": {
+         "Access denied": "访问被拒绝",
+@@ -103,7 +115,11 @@
+     "ColorSelect": {
+         "Cancel": "取消",
+         "Default cell style": "默认单元格样式",
+-        "Apply": "应用"
++        "Apply": "应用",
++        "default": "默认",
++        "fill": "填充",
++        "none": "无",
++        "text": "文本"
+     },
+     "ColumnFilterMenu": {
+         "All": "全部",
+@@ -127,7 +143,10 @@
+         "Sort alphabetically (current: sorted by number of occurrences)": "按字母顺序排序（当前按出现次数排序）",
+         "Sort by number of occurrences (current: sorted alphabetically)": "按出现次数排序（当前按字母顺序排序）",
+         "Pin filter": "固定筛选器",
+-        "Unpin filter": "取消固定筛选器"
++        "Unpin filter": "取消固定筛选器",
++        "All filters": "全部筛选",
++        "Cancel": "取消",
++        "Close": "关闭"
+     },
+     "CustomSectionConfig": {
+         " (optional)": " （可选）",
+@@ -213,7 +232,18 @@
+         "{{action}} Record Card": "{{action}} 记录卡片",
+         "Record Card": "记录卡片",
+         "Remove table": "移除表格",
+-        "Record Card Disabled": "记录卡片禁用"
++        "Record Card Disabled": "记录卡片禁用",
++        "A table that others can sync:": "可供他人同步的表：",
++        "Allow syncing": "允许同步",
++        "Allow syncing {{tableName}}?": "允许同步 {{tableName}}？",
++        "Allowed": "已允许",
++        "Anyone who can view {{docName}} will be able to sync {{tableName}} into their own documents, as a read-only copy that stays up to date.": "任何能查看 {{docName}} 的人都可以将 {{tableName}} 同步到自己的文档中，作为一份保持更新的只读副本。",
++        "Can't be renamed": "无法重命名",
++        "Can't hide data with access rules": "无法用访问规则隐藏数据",
++        "Disable syncing": "禁用同步",
++        "Disable {{tableName}} syncing?": "禁用 {{tableName}} 的同步？",
++        "Documents that sync {{tableName}} will stop getting updates from it. They keep the rows they already have.": "同步 {{tableName}} 的文档将停止接收其更新，但会保留已有的行。",
++        "Syncing": "同步"
+     },
+     "CellContextMenu": {
+         "Duplicate rows_one": "重复行",
+@@ -280,12 +310,14 @@
+         "Toggle Mobile Mode": "切换移动模式",
+         "Activation": "激活",
+         "Billing account": "计费账户",
+-        "Support Grist": "支持 Grist",
++        "Support Grist": "支持我们",
+         "Upgrade Plan": "升级计划",
+         "Sign up": "注册",
+         "Use This Template": "使用这个模板",
+         "Site settings": "站点设置",
+-        "Account settings": "账户设置"
++        "Account settings": "账户设置",
++        "Audit Logs": "审计日志",
++        "New": "新建"
+     },
+     "ViewAsDropdown": {
+         "View as": "查看为",
+@@ -301,14 +333,18 @@
+         "Memory Error": "内存错误",
+         "Translators: please translate this only when your language is ready to be offered to users": "[TRANSLATED]",
+         "Disabled screen reader improvements": "针对已禁用屏幕阅读器的改进",
+-        "Enabled screen reader improvements": "已开启屏幕阅读器功能的优化"
++        "Enabled screen reader improvements": "已开启屏幕阅读器功能的优化",
++        "Exit without saving": "不保存退出",
++        "Stay on the page": "留在本页",
++        "Unsaved changes": "未保存的更改",
++        "You have unsaved changes. If you leave now, your changes will be lost.": "您有未保存的更改。如果现在离开，更改将会丢失。"
+     },
+     "AppHeader": {
+         "Home page": "主页",
+         "Legacy": "遗产",
+         "Personal Site": "个人网站",
+         "Team Site": "团队网站",
+-        "Grist Templates": "Grist 模板",
++        "Grist Templates": "模板",
+         "Billing account": "计费账户",
+         "Manage team": "管理团队",
+         "{{- organizationName }} - Back to home": "{{- organizationName }} - 回到首页"
+@@ -361,7 +397,8 @@
+         "Create my first document": "创建我的首个文档",
+         "You have read-only access to this site. Currently there are no documents.": "您对此站点具有只读访问权限。目前没有任何文件。",
+         "Grid view": "网格视图",
+-        "List view": "列表视图"
++        "List view": "列表视图",
++        "Documents": "文档"
+     },
+     "DocPageModel": {
+         "Add empty table": "添加空表",
+@@ -374,7 +411,9 @@
+         "Sorry, access to this document has been denied. [{{error}}]": "对不起，该文档的访问已被拒绝。[{{error}}]",
+         "You can try reloading the document, or using recovery mode. Recovery mode opens the document to be fully accessible to owners, and inaccessible to others. It also disables formulas. [{{error}}]": "您可以尝试重新加载文档，或使用恢复模式。在恢复模式中打开文档时，所有者可以完全访问，其他人无法访问。它还会禁用公式。 [{{error}}]",
+         "Document owners can attempt to recover the document. [{{error}}]": "文档所有者可以尝试恢复文档。 [{{error}}]",
+-        "Please reload the document and if the error persist, contact the document owners to attempt a document recovery. [{{error}}]": "请重新加载文档，如果错误仍然存在，请联系文档所有者尝试恢复文档。[{{error}}]"
++        "Please reload the document and if the error persist, contact the document owners to attempt a document recovery. [{{error}}]": "请重新加载文档，如果错误仍然存在，请联系文档所有者尝试恢复文档。[{{error}}]",
++        "Import from {{importSource}}": "从 {{importSource}} 导入",
++        "Import from...": "从…导入"
+     },
+     "SortFilterConfig": {
+         "Sort": "排序",
+@@ -399,7 +438,7 @@
+         "Flying higher": "飞得更高",
+         "Help Center": "帮助中心",
+         "Sharing": "分享",
+-        "Welcome to Grist!": "欢迎来到Grist！",
++        "Welcome to Grist!": "欢迎来到数据表格工作台！",
+         "Browse our {{templateLibrary}} to discover what's possible and get inspired.": "浏览我们的 {{templateLibrary}} 发现可能性并获得灵感。",
+         "Building up": "建起来",
+         "Add new": "添新",
+@@ -418,36 +457,38 @@
+         "convert to card view, select data, and more.": "转换为卡片视图、选择数据等。",
+         "creator panel": "创作者面板",
+         "template library": "模板库",
+-        "AI Assistant": "AI助手"
++        "AI Assistant": "AI助手",
++        "Understand, modify and work with your data and formulas with the help of Grist's AI Assistant!": "在 AI 助手的帮助下理解、修改和处理您的数据与公式！"
+     },
+     "HomeIntro": {
+-        "Interested in using Grist outside of your team? Visit your free ": "有兴趣在您的团队之外使用 Grist 吗？ 访问您的免费 ",
++        "Interested in using Grist outside of your team? Visit your free ": "有兴趣在您的团队之外使用本软件吗？ 访问您的免费 ",
+         "Invite Team Members": "邀请团队成员",
+         "Sign up": "注册",
+         "personal site": "个人网站",
+         "Any documents created in this site will appear here.": "在此站点中创建的任何文档都将显示在此处。",
+         "Browse Templates": "浏览模板",
+         "Create empty document": "创建空文档",
+-        "Get started by creating your first Grist document.": "从创建您的第一个 Grist 文档开始。",
+-        "Get started by exploring templates, or creating your first Grist document.": "从浏览模板或创建您的第一个 Grist 文档开始。",
+-        "Get started by inviting your team and creating your first Grist document.": "开始邀请您的团队并创建您的第一个 Grist 文档。",
++        "Get started by creating your first Grist document.": "从创建您的第一个 文档开始。",
++        "Get started by exploring templates, or creating your first Grist document.": "从浏览模板或创建您的第一个 文档开始。",
++        "Get started by inviting your team and creating your first Grist document.": "开始邀请您的团队并创建您的第一个 文档。",
+         "Help Center": "帮助中心",
+         "Import document": "导入文档",
+         "Sprouts Program": "新芽计划",
+         "This workspace is empty.": "这个工作区是空的。",
+         "Visit our {{link}} to learn more.": "访问我们的{{link}}以了解更多信息。",
+-        "Welcome to Grist!": "欢迎来到 Grist！",
+-        "Welcome to Grist, {{name}}!": "欢迎来到 Grist，{{name}}！",
++        "Welcome to Grist!": "欢迎使用数据表格工作台！",
++        "Welcome to Grist, {{name}}!": "欢迎使用数据表格工作台，{{name}}！",
+         "Welcome to {{orgName}}": "欢迎来到{{orgName}}",
+         "You have read-only access to this site. Currently there are no documents.": "您对该站点具有只读访问权限。 目前没有文件。",
+         "{{signUp}} to save your work. ": "{{signUp}} 保存您的工作。 ",
+         "Welcome to {{- orgName}}": "欢迎来到 {{- orgName}}",
+-        "Welcome to Grist, {{- name}}!": "欢迎来到 Grist，{{- name}}！",
+-        "Visit our {{link}} to learn more about Grist.": "访问我们的{{link}} ，了解有关 Grist 的更多信息。",
++        "Welcome to Grist, {{- name}}!": "欢迎使用数据表格工作台，{{- name}}！",
++        "Visit our {{link}} to learn more about Grist.": "访问我们的{{link}} ，了解有关本软件的更多信息。",
+         "Sign in": "登录",
+-        "To use Grist, please either sign up or sign in.": "要使用 Grist，请注册或登录。",
++        "To use Grist, please either sign up or sign in.": "要使用本软件，请注册或登录。",
+         "Only show documents": "仅显示文档",
+-        "Learn more in our {{helpCenterLink}}.": "在我们的 {{helpCenterLink}} 中了解更多信息。"
++        "Learn more in our {{helpCenterLink}}.": "在我们的 {{helpCenterLink}} 中了解更多信息。",
++        "Create a document": "创建文档"
+     },
+     "HomeLeftPane": {
+         "Delete": "删除",
+@@ -464,10 +505,13 @@
+         "Workspace will be moved to Trash.": "工作区将移至回收站。",
+         "Workspaces": "工作区",
+         "Tutorial": "教程",
+-        "Grist Resources": "Grist 资源",
++        "Grist Resources": "学习资源",
+         "Terms of service": "服务条款",
+         "context menu - {{- workspaceName }}": "上下文菜单{{- workspaceName }}",
+-        "Import from Airtable": "从 Airtable 导入"
++        "Import from Airtable": "从 Airtable 导入",
++        "Airtable": "Airtable",
++        "Import from {{importSource}}": "从 {{importSource}} 导入",
++        "Import from...": "从…导入"
+     },
+     "MakeCopyMenu": {
+         "Cancel": "取消",
+@@ -506,8 +550,8 @@
+         "Format:": "格式：",
+         "Learn more": "了解更多",
+         "download attachments": "下载附件",
+-        "Attachments are external and not included in this download. If uploading the document to a separate Grist installation, you will also need to {{downloadLink}} separately. ": "附件为外部附件，不包含在本次下载中。如果将文档上传到单独的 Grist 安装目录，您还需要单独下载 {{downloadLink}} 文件。 ",
+-        "If you're planning to upload this document to a Grist installation, you will need the archive in the \".tar\" format to restore attachments. ": "如果你计划将此文档上传到 Grist 安装，你需要以 '.tar' 格式的存档来恢复附件。 "
++        "Attachments are external and not included in this download. If uploading the document to a separate Grist installation, you will also need to {{downloadLink}} separately. ": "附件为外部附件，不包含在本次下载中。如果将文档上传到单独的本软件目录，您还需要单独下载 {{downloadLink}} 文件。 ",
++        "If you're planning to upload this document to a Grist installation, you will need the archive in the \".tar\" format to restore attachments. ": "如果你计划将此文档上传到本软件，你需要以 '.tar' 格式的存档来恢复附件。 "
+     },
+     "NotifyUI": {
+         "Go to your free personal site": "转到您的免费个人网站",
+@@ -519,10 +563,12 @@
+         "Give feedback": "给予反馈",
+         "Report a problem": "报告一个问题",
+         "Upgrade Plan": "升级计划",
+-        "Manage billing": "管理计费"
++        "Manage billing": "管理计费",
++        "How you could gain access": "如何获得访问权限",
++        "What's blocking you": "是什么在阻止您"
+     },
+     "OpenVideoTour": {
+-        "Grist Video Tour": "Grist 视频导览",
++        "Grist Video Tour": "视频导览",
+         "Video Tour": "视频导览",
+         "YouTube video player": "YouTube 视频播放器"
+     },
+@@ -581,7 +627,8 @@
+         "Submit another response": "提交其他响应",
+         "Submit": "提交",
+         "Thank you! Your response has been recorded.": "谢谢！您的回复已记录。",
+-        "Chart options": "图表选项"
++        "Chart options": "图表选项",
++        "You may use {{placeholder}} placeholder for the ID of the added record.": "您可以使用 {{placeholder}} 占位符表示新增记录的 ID。"
+     },
+     "RowContextMenu": {
+         "Insert row below": "在下方插入行",
+@@ -650,7 +697,8 @@
+         "Custom options": "自定义选项",
+         "FILTER": "筛选",
+         "SORT": "排序",
+-        "Sort and filter": "排序和筛选"
++        "Sort and filter": "排序和筛选",
++        "Calendar view": "日历视图"
+     },
+     "VisibleFieldsConfig": {
+         "Cannot drop items into Hidden Fields": "无法将项目放入隐藏字段",
+@@ -662,7 +710,12 @@
+         "Show {{label}}": "显示 {{label}}",
+         "Visible {{label}}": "可见 {{label}}",
+         "Hide {{label}} (batch mode)": "隐藏 {{label}}（批量模式）",
+-        "Show {{label}} (batch mode)": "显示 {{label}}（批量模式）"
++        "Show {{label}} (batch mode)": "显示 {{label}}（批量模式）",
++        "Clear hidden columns filter": "清除隐藏列筛选",
++        "Clear visible columns filter": "清除可见列筛选",
++        "Filter": "筛选",
++        "Filter hidden columns": "筛选隐藏列",
++        "Filter visible columns": "筛选可见列"
+     },
+     "breadcrumbs": {
+         "recovery mode": "恢复模式",
+@@ -683,7 +736,9 @@
+         "Error in style rule": "样式规则错误",
+         "Conditional Style": "条件样式",
+         "IF...": "如果...",
+-        "Row Style": "行样式"
++        "Row Style": "行样式",
++        "{{tableId}} - Conditional Style": "{{tableId}} - 条件样式",
++        "{{tableId}}.{{actualColId}} - Conditional Style": "{{tableId}}.{{actualColId}} - 条件样式"
+     },
+     "CurrencyPicker": {
+         "Invalid currency": "货币无效"
+@@ -739,7 +794,7 @@
+         "use AI Assistant": "使用AI助手"
+     },
+     "DocTour": {
+-        "Cannot construct a document tour from the data in this document. Ensure there is a table named GristDocTour with columns Title, Body, Placement, and Location.": "无法从该文档中的数据构建文档浏览。 确保有一个名为 GristDocTour 的表，其中包含 Title、Body、Placement 和 Location 列。",
++        "Cannot construct a document tour from the data in this document. Ensure there is a table named GristDocTour with columns Title, Body, Placement, and Location.": "无法从该文档中的数据构建文档浏览。 确保有一个名为本软件DocTour 的表，其中包含 Title、Body、Placement 和 Location 列。",
+         "No valid document tour": "无有效证件游"
+     },
+     "DocumentSettings": {
+@@ -782,7 +837,7 @@
+         "Change nature of document": "更改文件性质",
+         "Normal document behavior. All users work on the same copy of the document.": "正常文档行为。所有用户都使用文档的同一副本。",
+         "This will perform a hard reload of the data engine. This may help if the data engine is stuck in an infinite loop, is indefinitely processing the latest change, or has crashed. No data will be lost, except possibly currently pending actions.": "这将执行数据引擎的强制重新加载。如果数据引擎陷入无限循环、无限期地处理最新更改或已崩溃，这可能会有所帮助。除可能当前待处理的操作外，不会丢失任何数据。",
+-        "Once you start timing, Grist will measure the time it takes to evaluate each formula. This allows diagnosing which formulas are responsible for slow performance when a document is first opened, or when a document responds to changes.": "开始计时后，Grist 将测量每个公式所需的时间。这有助于诊断在文档首次打开或对变更做出响应时，哪些公式导致性能降低。",
++        "Once you start timing, Grist will measure the time it takes to evaluate each formula. This allows diagnosing which formulas are responsible for slow performance when a document is first opened, or when a document responds to changes.": "开始计时后，本软件将测量每个公式所需的时间。这有助于诊断在文档首次打开或对变更做出响应时，哪些公式导致性能降低。",
+         "Change document type": "更改文档类型",
+         "Regular": "常规",
+         "Tutorial": "教程",
+@@ -918,7 +973,10 @@
+         "Grid Options": "网格选项",
+         "Horizontal gridlines": "水平网格线",
+         "Vertical gridlines": "垂直网格线",
+-        "Zebra stripes": "斑马条纹"
++        "Zebra stripes": "斑马条纹",
++        "Show": "显示",
++        "row IDs": "行 ID",
++        "row numbers": "行号"
+     },
+     "GridViewMenus": {
+         "Add column": "添加列",
+@@ -989,7 +1047,11 @@
+         "Created by": "创建者",
+         "Last updated at": "最后修改时间",
+         "Last updated by": "最后修改人",
+-        "Any": "任何"
++        "Any": "任何",
++        "Row numbers": "行号",
++        "Numbers": "数字",
++        "Row IDs": "行 ID",
++        "Hidden": "已隐藏"
+     },
+     "GristDoc": {
+         "Added new linked section to view {{viewName}}": "添加了新的链接部分以查看 {{viewName}}",
+@@ -998,7 +1060,9 @@
+         "go to webhook settings": "去设置 webhook",
+         "New changes are temporarily suspended. Webhooks queue overflowed. Please check webhooks settings, remove invalid webhooks, and clean the queue.": "新更改暂时中止。Webhooks队列溢出。请检查Webhooks设置，删除无效Webhooks，并清理队列。",
+         "Import from Airtable": "从 Airtable 导入",
+-        "{{title}} widget": "{{title}} 小部件"
++        "{{title}} widget": "{{title}} 小部件",
++        "Airtable": "Airtable",
++        "File": "文件"
+     },
+     "Importer": {
+         "Merge rows that match these fields:": "合并与这些字段匹配的行：",
+@@ -1009,7 +1073,7 @@
+         "{{count}} unmatched field_other": "{{count}} 个不匹配字段",
+         "{{count}} unmatched field in import_other": "导入过程中发现 {{count}} 个字段不匹配",
+         "Column mapping": "列映射",
+-        "Grist column": "Grist 列",
++        "Grist column": "数据列",
+         "Revert": "恢复",
+         "Skip Import": "跳过导入",
+         "New Table": "新表",
+@@ -1044,7 +1108,10 @@
+         "SELECT BY": "选择依据",
+         "{{table}} grouped by… (press to select fields)": "{{table}} 按…分组（点击选择字段）",
+         "Press Space to add fields": "按空格键添加字段",
+-        "Use up and down arrow keys to move through options. Press Enter and Esc to move between steps.": "使用上下方向键浏览选项。按 Enter 键和 Esc 键在不同步骤间切换。"
++        "Use up and down arrow keys to move through options. Press Enter and Esc to move between steps.": "使用上下方向键浏览选项。按 Enter 键和 Esc 键在不同步骤间切换。",
++        "Create your own": "创建您自己的",
++        "More": "更多",
++        "NEW": "新"
+     },
+     "Pages": {
+         "Delete": "删除",
+@@ -1058,7 +1125,8 @@
+     "PermissionsWidget": {
+         "Allow all": "允许全部",
+         "Deny all": "全部拒绝",
+-        "Read only": "只读"
++        "Read only": "只读",
++        "Checked": "已勾选"
+     },
+     "PluginScreen": {
+         "Import failed: ": "导入失败： "
+@@ -1109,7 +1177,8 @@
+         "Download document...": "下载文档...",
+         "Suggest changes": "建议修改",
+         "current version": "当前版本",
+-        "original": "原来的"
++        "original": "原来的",
++        "Return to {{termToUse}} (new tab)": "返回 {{termToUse}}（新标签页）"
+     },
+     "SiteSwitcher": {
+         "Create new team site": "创建新的团队网站",
+@@ -1126,7 +1195,8 @@
+         "Sort in ascending order (current: descending)": "按升序排序（当前：降序）",
+         "Sort in descending order (current: ascending)": "按降序排序（当前：升序）",
+         "Sort options - {{- columnName }} column": "排序选项 - {{- columnName }} 列",
+-        "{{- columnName }} column": "{{- columnName }} 列"
++        "{{- columnName }} column": "{{- columnName }} 列",
++        "Empty values first": "空值在前"
+     },
+     "ThemeConfig": {
+         "Appearance ": "外观 ",
+@@ -1169,7 +1239,8 @@
+         "Cancel": "取消",
+         "Close": "关闭",
+         "Current field ": "当前字段 ",
+-        "OK": "好的"
++        "OK": "好的",
++        "Select fields": "选择字段"
+     },
+     "TypeTransformation": {
+         "Apply": "应用",
+@@ -1191,7 +1262,8 @@
+         "Provide a table name": "提供表名",
+         "Save": "保存",
+         "WIDGET TITLE": "小部件标题",
+-        "WIDGET DESCRIPTION": "小部件描述"
++        "WIDGET DESCRIPTION": "小部件描述",
++        "This table is managed by Grist and cannot be modified": "此表由系统管理，无法修改"
+     },
+     "duplicatePage": {
+         "Duplicate page {{pageName}}": "复制页面 {{pageName}}",
+@@ -1215,7 +1287,8 @@
+         "Integer": "整数",
+         "Search columns": "搜索列",
+         "By Name": "按名称",
+-        "By Date Modified": "按修改日期"
++        "By Date Modified": "按修改日期",
++        "Loading...": "加载中…"
+     },
+     "errorPages": {
+         "Add account": "新增帐户",
+@@ -1261,7 +1334,11 @@
+         "You will no longer receive email notifications about {{automations}} in {{docName}} at {{email}}.": "您将不再收到关于 {{docName}} 中 {{automations}} 发送至 {{email}} 的电子邮件通知。",
+         "You have been unsubscribed from automation notifications for {{docName}}. You can update your preferences anytime in the document settings.": "您已退订 {{docName}} 的自动化通知。您可以随时在文档设置中更新您的偏好设置。",
+         "automations": "自动化任务",
+-        "suggestions": "建议"
++        "suggestions": "建议",
++        "You have been unsubscribed from notifications about any comments in {{docName}}, including mentions of you and replies to your comments. You can update your preferences anytime in the document settings.": "您已退订 {{docName}} 中所有评论的通知，包括提及您和回复您评论的通知。您可以随时在文档设置中更新偏好。",
++        "You have been unsubscribed from notifications about changes to {{docName}}. You can update your preferences anytime in the document settings.": "您已退订 {{docName}} 变更的通知。您可以随时在文档设置中更新偏好。",
++        "You have been unsubscribed from notifications about comments in {{docName}}, except for mentions of you and replies to your comments. You can update your preferences anytime in the document settings.": "您已退订 {{docName}} 中评论的通知，但提及您和回复您评论的通知除外。您可以随时在文档设置中更新偏好。",
++        "You have been unsubscribed from notifications about suggestions to {{docName}}. You can update your preferences anytime in the document settings.": "您已退订 {{docName}} 建议的通知。您可以随时在文档设置中更新偏好。"
+     },
+     "modals": {
+         "Cancel": "取消",
+@@ -1401,7 +1478,7 @@
+         "The Raw Data page lists all data tables in your document, including summary tables and tables not included in page layouts.": "原始数据页面列出了文档中的所有数据表，包括汇总表和未包含在页面布局中的表。",
+         "The total size of all data in this document, excluding attachments.": "本文档中所有数据的总大小，不包括附件。",
+         "They allow for one record to point (or refer) to another.": "它们允许一条记录指向（或引用）另一条记录。",
+-        "This is the secret to Grist's dynamic and productive layouts.": "这就是 Grist 的动态和高效布局的秘诀。",
++        "This is the secret to Grist's dynamic and productive layouts.": "这就是本软件的动态和高效布局的秘诀。",
+         "Try out changes in a copy, then decide whether to replace the original with your edits.": "尝试对副本进行更改，然后决定是否用您的编辑替换原始文件。",
+         "Unpin to hide the the button while keeping the filter.": "取消固定以隐藏按钮，同时保留过滤器。",
+         "Updates every 5 minutes.": "每 5 分钟更新一次。",
+@@ -1414,7 +1491,7 @@
+         "Access rules give you the power to create nuanced rules to determine who can see or edit which parts of your document.": "访问规则使您能够创建细微的规则来确定谁可以查看或编辑文档的哪些部分。",
+         "Add new": "添新",
+         "Use the 𝚺 icon to create summary (or pivot) tables, for totals or subtotals.": "使用 𝚺 图标为总计或小计创建汇总（或数据透视表）表。",
+-        "Reference columns are the key to {{relational}} data in Grist.": "引用列是 Grist 中 {{relational}} 数据的关键。",
++        "Reference columns are the key to {{relational}} data in Grist.": "引用列是本软件中 {{relational}} 数据的关键。",
+         "Clicking {{EyeHideIcon}} in each cell hides the field from this view without deleting it.": "单击每个单元格中的 {{EyeHideIcon}} 可隐藏此视图中的字段而不将其删除。",
+         "Editing Card Layout": "编辑卡片布局",
+         "Formulas that trigger in certain cases, and store the calculated value as data.": "在某些情况下触发的公式，并将计算值存储为数据。",
+@@ -1432,34 +1509,40 @@
+         "Use reference columns to relate data in different tables.": "使用参考列来关联不同表格中的数据。",
+         "Forms are here!": "表单来了！",
+         "Learn more": "了解更多",
+-        "Build simple forms right in Grist and share in a click with our new widget. {{learnMoreButton}}": "直接在 Grist 中构建简单的表单，并使用我们全新的小部件一键共享。{{learnMoreButton}}",
++        "Build simple forms right in Grist and share in a click with our new widget. {{learnMoreButton}}": "直接在本软件中构建简单的表单，并使用我们全新的小部件一键共享。{{learnMoreButton}}",
+         "Example: {{example}}": "示例： {{example}}",
+         "To allow multiple assignments, change the type of the Reference column to Reference List.": "若要允许多个值，请将“引用”列的类型更改为“引用列表”。",
+         "These rules are applied after all column rules have been processed, if applicable.": "这些规则在处理完所有列规则后应用（如果适用）。",
+         "Creates a reverse column in target table that can be edited from either end.": "在目标表中创建一个反向列，该列可以从任意一端进行编辑。",
+         "This limitation occurs when one end of a two-way reference is configured as a single Reference.": "当双向引用的一端配置为单个引用时，就会出现此限制。",
+         "Filter displayed dropdown values with a condition.": "过滤器显示带有条件的下拉值。",
+-        "Community widgets are created and maintained by Grist community members.": "社区小部件由Grist社区成员创建和维护。",
++        "Community widgets are created and maintained by Grist community members.": "社区小部件由本软件社区成员创建和维护。",
+         "Two-way references are not currently supported for Formula or Trigger Formula columns": "公式或触发器公式列当前不支持双向引用",
+         "This limitation occurs when one column in a two-way reference has the Reference type.": "当双向引用中的一列具有“引用”类型时，会出现此限制。",
+         "To allow multiple assignments, change the referenced column's type to Reference List.": "若要允许多个值，请将引用列的类型更改为“引用列表”。",
+         "The preview below this header shows how the selected user will see this document": "标题下方的预览可以展示所选用户将如何查看该文档",
+         "[Learn more.]({{link}})": "[了解更多。]({{link}})",
+         "Summary tables can only contain formula columns.": "摘要表只能包含公式列。",
+-        "Manage users and resources in a Grist installation.": "管理 Grist 安装中的用户和资源。",
+-        "The new Grist Assistant is here!": "新版 Grist 助手在这！",
++        "Manage users and resources in a Grist installation.": "管理本软件中的用户和资源。",
++        "The new Grist Assistant is here!": "新版本软件助手在这！",
+         "Formulas support many Excel functions and full Python syntax.": "公式支持众多 Excel 函数和完整的 Python 语法。",
+         "Creates a new Reference List column in the target table, with both this and the target columns editable and synchronized.": "在目标表中创建一个新的引用列表列，该列与目标列都可编辑且同步。",
+         "Internal storage means all attachments are stored in the document SQLite file, while external storage indicates all attachments are stored in the same external storage.": "内部存储表示所有附件都存储在文档 SQLite 文件中，而外部存储表示所有附件都存储在同一个外部存储中。",
+-        "Understand, modify and work with your data and formulas with the help of Grist's new AI Assistant!": "在 Grist 全新人工智能助手的帮助下，了解、修改并处理您的数据和公式！",
+-        "This form is created by a Grist user, and is not endorsed by Grist Labs, Inc. or any party providing this service. For your security, do not submit passwords through this form, and be careful when clicking embedded links. Report malicious forms to [{{mail}}](mailto:{{mail}}).": "本表单由 Grist 用户创建，未经 Grist Labs 公司或提供此服务的任何一方认可。为了您的安全，请勿通过此表单提交密码，点击嵌入链接时请务必小心。请向 [{{mail}}](mailto:{{mail}}) 报告恶意表单。",
++        "Understand, modify and work with your data and formulas with the help of Grist's new AI Assistant!": "在本软件全新人工智能助手的帮助下，了解、修改并处理您的数据和公式！",
++        "This form is created by a Grist user, and is not endorsed by Grist Labs, Inc. or any party providing this service. For your security, do not submit passwords through this form, and be careful when clicking embedded links. Report malicious forms to [{{mail}}](mailto:{{mail}}).": "本表单由本软件用户创建，未经 官方 公司或提供此服务的任何一方认可。为了您的安全，请勿通过此表单提交密码，点击嵌入链接时请务必小心。请向 [{{mail}}](mailto:{{mail}}) 报告恶意表单。",
+         "Set the maximum number of lines for multi-line text.": "设置多行文本的最大行数。",
+         "Comments are here!": "在此发表评论！",
+         "You can add comments to cells, reply to comment threads, and @-mention collaborators.": "您可以在单元格中添加评论，回复评论主题，并@-提及合作者。",
+         "When checked, this field’s default value can be prefilled from the URL using query parameters.": "选中后，该字段的默认值可使用查询参数从 URL 中预填。",
+         "With suggestions, users make changes in a personal copy without modifying the original document, then submit these suggestions to be reviewed by the document owner prior to integration.": "利用建议功能，用户可以在不修改原始文档的情况下对个人副本进行修改，然后提交这些建议，由文档所有者在整合前进行审核。",
+-        "This allows you to add attachments that are missing from external storage, e.g. in an imported document. Only .tar attachment archives downloaded from Grist can be uploaded here.": "这样，您就可以添加外部存储中缺少的附件，例如导入的文档中的附件。只能上传从 Grist 下载的 .tar 附件档案。",
+-        "Unpin to hide the button while keeping the filter.": "取消固定以隐藏按钮，同时保留筛选器。"
++        "This allows you to add attachments that are missing from external storage, e.g. in an imported document. Only .tar attachment archives downloaded from Grist can be uploaded here.": "这样，您就可以添加外部存储中缺少的附件，例如导入的文档中的附件。只能上传从本软件下载的 .tar 附件档案。",
++        "Unpin to hide the button while keeping the filter.": "取消固定以隐藏按钮，同时保留筛选器。",
++        "To configure your calendar, select columns for start": {
++            "end dates and event titles. Note each column's type.": "要配置日历，请选择开始/结束日期和事件标题所用的列。注意每列的类型。"
++        },
++        "Row IDs are stable and unique numeric identifiers, used by reference columns to identify records.": "行 ID 是稳定且唯一的数字标识符，引用列用它来标识记录。",
++        "Editors can edit structure, so they, like Owners, may bypass table and column access rules and read and change any data in this document. Turn off structure editing in Access Rules to limit them.": "编辑者可以编辑结构，因此他们和所有者一样，可能绕过表和列的访问规则，读取和更改本文档中的任何数据。可在访问规则中关闭结构编辑来限制他们。",
++        "This widget is one file of HTML and JavaScript, saved in this document. It reads the rows of the table you pick.": "此组件是一个 HTML 和 JavaScript 文件，保存在本文档中。它读取您所选表中的行。"
+     },
+     "DescriptionConfig": {
+         "DESCRIPTION": "描述",
+@@ -1502,13 +1585,13 @@
+         "Tips": "建 议",
+         "Apply": "应用",
+         "Clear conversation": "清晰的对话",
+-        "Hi, I'm the Grist Formula AI Assistant.": "你好，我是 Grist 公式的人工智能助手。",
++        "Hi, I'm the Grist Formula AI Assistant.": "你好，我是本软件公式的人工智能助手。",
+         "Learn more": "了解更多",
+         "Press Enter to apply suggested formula.": "按 Enter 键应用建议的公式。",
+         "Code view": "代码视图",
+         "I can only help with formulas. I cannot build tables, columns, and views, or write access rules.": "我只能帮忙写公式。我无法构建表、列和视图，也无法编写访问规则。",
+         "Ask the bot.": "咨询机器人。",
+-        "Grist's AI Formula Assistance. ": "Grist 的人工智能公式协助。 ",
++        "Grist's AI Formula Assistance. ": "本软件的人工智能公式协助。 ",
+         "Preview": "预览",
+         "See our {{helpFunction}} and {{formulaCheat}}, or visit our {{community}} for more help.": "请参阅我们的 {{helpFunction}} 和 {{formulaCheat}}，或访问我们的 {{community}} 获取更多帮助。",
+         "AI Assistant": "AI助手",
+@@ -1522,8 +1605,8 @@
+         "Data": "数据",
+         "Formula Help. ": "公式帮助。 ",
+         "Function List": "函数列表",
+-        "Grist's AI Assistance": "Grist 人工智能助手",
+-        "Sign up for a free Grist account to start using the Formula AI Assistant.": "注册一个免费的Grist帐户，开始使用Formula AI助手。",
++        "Grist's AI Assistance": "本软件人工智能助手",
++        "Sign up for a free Grist account to start using the Formula AI Assistant.": "注册一个免费的本软件帐户，开始使用Formula AI助手。",
+         "Sign Up for Free": "免费注册",
+         "Formula AI Assistant is only available for logged in users.": "公式 AI 助手仅适用于登录用户。",
+         "For higher limits, contact the site owner.": "如需更高限额，请联系网站所有者。",
+@@ -1559,7 +1642,13 @@
+     "WelcomeSitePicker": {
+         "Welcome back": "欢迎回来",
+         "You can always switch sites using the account menu.": "您始终可以使用帐户菜单切换站点。",
+-        "You have access to the following Grist sites.": "您可以访问以下 Grist 网站。"
++        "You have access to the following Grist sites.": "您可以访问以下 站点。",
++        "No sites available": "没有可用的站点",
++        "Personal sites are turned off on this installation, and you aren't a member of any team site yet.": "此安装已关闭个人站点，且您还不是任何团队站点的成员。",
++        "Create a team site": "创建团队站点",
++        "Ask an administrator to add you to a team site.": "请管理员将您加入团队站点。",
++        "Sign in to see your sites": "登录以查看您的站点",
++        "Sign in": "登录"
+     },
+     "UserManager": {
+         "Invite multiple": "邀请多人",
+@@ -1594,7 +1683,7 @@
+         "You are about to remove your own access to this {{resourceType}}": "您即将删除自己对此{{resourceType}}的访问权限",
+         "User inherits permissions from {{parent}}. To remove, set 'Inherit access' option to 'None'.": "用户从 {{parent}} 继承权限。要删除，请将“继承访问权限”选项设置为“无”。",
+         "Add {{member}} to your team": "将 {{member}} 添加到您的团队",
+-        "Grist support": "Grist 支持",
++        "Grist support": "技术支持",
+         "Guest": "游客",
+         "Public access": "公开访问",
+         "Public access: ": "公开访问： ",
+@@ -1608,7 +1697,11 @@
+         "Access overview": "访问概览",
+         "Share it publicly": "公开分享",
+         "Verify your sensitive data before sharing publicly": "公开分享前，请核实您的敏感数据",
+-        "Your {{resourceType}} will be accessible to anyone with the link, whether shared directly or found through a search engine. \n Ensure that your {{resourceType}} does not contain sensitive data before sharing.": "任何拥有链接的人都可以访问您的 {{resourceType}}，无论是直接分享还是通过搜索引擎找到。\n分享前，请确保您的 {{resourceType}} 不包含敏感数据。"
++        "Your {{resourceType}} will be accessible to anyone with the link, whether shared directly or found through a search engine. \n Ensure that your {{resourceType}} does not contain sensitive data before sharing.": "任何拥有链接的人都可以访问您的 {{resourceType}}，无论是直接分享还是通过搜索引擎找到。\n分享前，请确保您的 {{resourceType}} 不包含敏感数据。",
++        "Configure notifications": "配置通知",
++        "Invitation emails are not enabled on this installation.": "此安装未启用邀请邮件。",
++        "Invitation emails are not sent on Grist Community edition.": "社区版不发送邀请邮件。",
++        "Owner-like data access": "所有者级数据访问"
+     },
+     "SupportGristPage": {
+         "This instance is opted out of telemetry. Only the site administrator has permission to change this.": "该实例被选择退出遥测。只有网站管理员有权更改此设置。",
+@@ -1618,9 +1711,9 @@
+         "Help Center": "帮助中心",
+         "Opt in to Telemetry": "选择遥测",
+         "Opt out of Telemetry": "选择退出遥测",
+-        "Support Grist": "支持 Grist",
++        "Support Grist": "支持我们",
+         "Telemetry": "遥测",
+-        "Sponsor Grist Labs on GitHub": "在 GitHub 上赞助 Grist Labs",
++        "Sponsor Grist Labs on GitHub": "在 GitHub 上赞助 官方",
+         "Home": "主页",
+         "Manage Sponsorship": "管理赞助",
+         "We only collect usage statistics, as detailed in our {{link}}, never document contents.": "我们只收集使用统计数据，如我们的{{link}}中所述，从不搜集文档内容。",
+@@ -1628,17 +1721,17 @@
+         "You have opted in to telemetry. Thank you!": "您已选择使用遥测。谢谢你，谢谢！",
+         "You have opted out of telemetry.": "您已选择退出遥测。",
+         "Sponsor": "赞助",
+-        "Grist software is developed by Grist Labs, which offers free and paid hosted plans. We also make Grist code available under a standard free and open OSS license (Apache 2.0) on {{link}}.": "Grist 软件由 Grist Labs 开发，提供免费和付费托管计划。我们还在标准免费开放源码软件许可证（Apache 2.0）下提供 Grist 代码，网址是{{link}} 。",
+-        "Support Grist by opting in to telemetry, which helps us understand how the product is used, so that we can prioritize future improvements.": "支持 Grist，选择加入遥测技术，这能帮助我们了解产品的使用情况，从而确定未来改进的优先次序。",
++        "Grist software is developed by Grist Labs, which offers free and paid hosted plans. We also make Grist code available under a standard free and open OSS license (Apache 2.0) on {{link}}.": "本软件软件由 官方 开发，提供免费和付费托管计划。我们还在标准免费开放源码软件许可证（Apache 2.0）下提供本软件代码，网址是{{link}} 。",
++        "Support Grist by opting in to telemetry, which helps us understand how the product is used, so that we can prioritize future improvements.": "支持我们，选择加入遥测技术，这能帮助我们了解产品的使用情况，从而确定未来改进的优先次序。",
+         "We are a small and determined team. Your support matters a lot to us. It also shows to others that there is a determined community behind this product.": "我们是一个小而坚定的团队。您的支持对我们非常重要。这也向其他人表明，这个产品背后有一个坚固的社区。",
+-        "You can support Grist open-source development by sponsoring us on our {{link}}.": "您可以通过赞助我们的{{link}} 来支持 Grist 的开源开发。"
++        "You can support Grist open-source development by sponsoring us on our {{link}}.": "您可以通过赞助我们的{{link}} 来支持我们的开源开发。"
+     },
+     "SupportGristNudge": {
+         "Help Center": "帮助中心",
+-        "Support Grist page": "支持Grist页面",
++        "Support Grist page": "支持我们页面",
+         "Close": "关闭",
+         "Contribute": "投稿",
+-        "Support Grist": "支持 Grist",
++        "Support Grist": "支持我们",
+         "Opt in to Telemetry": "选择遥测",
+         "Opted In": "选择加入",
+         "Thank you! Your trust and support is greatly appreciated. Opt out any time from the {{link}} in the user menu.": "感谢您的信任和支持！您可以随时通过用户菜单中的 {{link}} 选择退出。",
+@@ -1650,7 +1743,8 @@
+     "buildViewSectionDom": {
+         "No data": "没有数据",
+         "No row selected in {{title}}": "{{title}}中未选择行",
+-        "Not all data is shown": "未显示所有数据"
++        "Not all data is shown": "未显示所有数据",
++        "{{title}} widget header": "{{title}} 组件标题栏"
+     },
+     "Clipboard": {
+         "Got it": "明白了",
+@@ -1660,7 +1754,8 @@
+     "GridView": {
+         "Click to insert": "点击插入",
+         "row {{rowNum}} {{colName}}": "第 {{rowNum}} 行，{{colName}} 列",
+-        "row {{rowNum}} {{colName}} (new row)": "第 {{rowNum}} 行，{{colName}} 列（新行）"
++        "row {{rowNum}} {{colName}} (new row)": "第 {{rowNum}} 行，{{colName}} 列（新行）",
++        "ID": "ID"
+     },
+     "SearchModel": {
+         "Search all pages": "搜索所有页面",
+@@ -1709,7 +1804,8 @@
+         "Publishing your form will generate a share link. Anyone with the link can see the empty form and submit a response.": "发布表单会生成一个共享链接。任何人通过该链接都可以看到空表单并提交回复。",
+         "Unpublishing the form will disable the share link so that users accessing your form via that link will see an error.": "未发布表单将禁用共享链接，这样通过该链接访问表单的用户就会看到一个错误提示。",
+         "Users are limited to submitting entries (records in your table) and reading pre-set values in designated fields, such as reference and choice columns.": "用户仅限于提交条目（表中的记录）和读取指定字段（如参考和选择列）中的预设值。",
+-        "Your form is published. Every change is live and visible to users with access to the form. If you want to make changes in draft, unpublish the form.": "您的表单已经发布。访问该表单的用户都可以实时看到每项更改。如果想在草稿中进行更改，请取消发布表单。"
++        "Your form is published. Every change is live and visible to users with access to the form. If you want to make changes in draft, unpublish the form.": "您的表单已经发布。访问该表单的用户都可以实时看到每项更改。如果想在草稿中进行更改，请取消发布表单。",
++        "This table does not accept new records.": "此表不接受新记录。"
+     },
+     "FormConfig": {
+         "Field Rules": "字段规则",
+@@ -1741,9 +1837,9 @@
+         "Last week": "上周"
+     },
+     "AdminPanel": {
+-        "Support Grist Labs on GitHub": "在 GitHub 上支持 Grist Labs",
++        "Support Grist Labs on GitHub": "在 GitHub 上支持 官方",
+         "Current": "当前",
+-        "Help us make Grist better": "帮助我们改进 Grist",
++        "Help us make Grist better": "帮助我们改进本软件",
+         "Home": "主页",
+         "Sponsor": "赞助",
+         "Version": "版本",
+@@ -1755,16 +1851,16 @@
+         "Updates": "更新",
+         "unconfigured": "未配置",
+         "Admin Panel": "管理员面板",
+-        "Grist is up to date": "Grist已为最新版本",
++        "Grist is up to date": "本软件已为最新版本",
+         "Auto-check when this page loads": "加载此页面时自动检查",
+-        "Grist releases are at ": "Grist在此处发布更新 ",
++        "Grist releases are at ": "本软件在此处发布更新 ",
+         "Last checked {{time}}": "上一次检查时间为{{time}}",
+         "Error": "错误",
+         "Security Settings": "安全设置",
+-        "Grist allows for very powerful formulas, using Python. We recommend setting the environment variable GRIST_SANDBOX_FLAVOR to gvisor if your hardware supports it (most will), to run formulas in each document within a sandbox isolated from other documents and isolated from the network.": "Grist可以利用Python支持非常强大的公式。如果您的硬件支持的话（大多数都支持），我们建议将环境变量 GRIST_SANDBOX_FLAVOR 设置为 gvisor，这样就可以在沙盒中运行文档中的公式，沙盒将与其他文档隔离、并与网络隔离。",
++        "Grist allows for very powerful formulas, using Python. We recommend setting the environment variable GRIST_SANDBOX_FLAVOR to gvisor if your hardware supports it (most will), to run formulas in each document within a sandbox isolated from other documents and isolated from the network.": "本软件可以利用Python支持非常强大的公式。如果您的硬件支持的话（大多数都支持），我们建议将环境变量 GRIST_SANDBOX_FLAVOR 设置为 gvisor，这样就可以在沙盒中运行文档中的公式，沙盒将与其他文档隔离、并与网络隔离。",
+         "unknown": "未知",
+-        "Current version of Grist": "Grist的当前版本",
+-        "Support Grist": "支持 Grist",
++        "Current version of Grist": "本软件的当前版本",
++        "Support Grist": "支持我们",
+         "Telemetry": "遥测",
+         "Sandboxing": "沙盒",
+         "Error checking for updates": "检查更新时出错",
+@@ -1776,7 +1872,7 @@
+         "Results": "结果",
+         "You do not have access to the administrator panel.\nPlease log in as an administrator.": "您无权访问管理员面板。\n请以管理员身份登录。",
+         "Details": "详情",
+-        "Grist allows different types of authentication to be configured, including SAML and OIDC. We recommend enabling one of these if Grist is accessible over the network or being made available to multiple people.": "Grist 允许配置不同类型的身份验证，包括 SAML 和 OIDC。如果 Grist 可通过网络访问或供多人使用，我们建议启用其中一种。",
++        "Grist allows different types of authentication to be configured, including SAML and OIDC. We recommend enabling one of these if Grist is accessible over the network or being made available to multiple people.": "本软件允许配置不同类型的身份验证，包括 SAML 和 OIDC。如果本软件可通过网络访问或供多人使用，我们建议启用其中一种。",
+         "New, Enterprise": "新,企业版",
+         "{{firstDestinationName}} + {{- remainingDestinationsCount}} more": "{{firstDestinationName}} + {{- remainingDestinationsCount}} 更多",
+         "Authentication": "认证",
+@@ -1784,26 +1880,26 @@
+         "Audit Logs": "审计日志",
+         "Contact us": "联系我们",
+         "Off": "关闭",
+-        "Grist signs user session cookies with a secret key. Please set this key via the environment variable GRIST_SESSION_SECRET. Grist falls back to a hard-coded default when it is not set. We may remove this notice in the future since session IDs have been updated to be inherently cryptographically secure.": "Grist 使用密钥对用户会话 cookie 进行签名。请通过环境变量 GRIST_SESSION_SECRET 设置此密钥。当它未设置时，Grist 会回退到硬编码的默认值。由于自 v1.1.16 以来生成的会话 ID 本身就具有密码学安全性，因此我们可能会在未来删除此通知。",
++        "Grist signs user session cookies with a secret key. Please set this key via the environment variable GRIST_SESSION_SECRET. Grist falls back to a hard-coded default when it is not set. We may remove this notice in the future since session IDs have been updated to be inherently cryptographically secure.": "本软件使用密钥对用户会话 cookie 进行签名。请通过环境变量 GRIST_SESSION_SECRET 设置此密钥。当它未设置时，本软件会回退到硬编码的默认值。由于自 v1.1.16 以来生成的会话 ID 本身就具有密码学安全性，因此我们可能会在未来删除此通知。",
+         "Key to sign sessions with": "密钥用于会话签署",
+         "Session Secret": "会话机密",
+         "Sandbox settings for data engine": "数据引擎的沙盒设置",
+         "Self Checks": "自检",
+-        "Grist signs user session cookies with a secret key. Please set this key via the environment variable GRIST_SESSION_SECRET. Grist falls back to a hard-coded default when it is not set. We may remove this notice in the future as session IDs generated since v1.1.16 are inherently cryptographically secure.": "Grist 使用密钥对用户会话 cookie 进行签名。请通过环境变量 GRIST_SESSION_SECRET 设置此密钥。当未设置时，Grist 会回退到硬编码的默认值。由于自 v1.1.16 以来生成的会话 ID 本身就具有密码学安全性，因此我们可能会在未来删除此通知。",
+-        "Enable Grist Enterprise": "启用Grist企业版",
++        "Grist signs user session cookies with a secret key. Please set this key via the environment variable GRIST_SESSION_SECRET. Grist falls back to a hard-coded default when it is not set. We may remove this notice in the future as session IDs generated since v1.1.16 are inherently cryptographically secure.": "本软件使用密钥对用户会话 cookie 进行签名。请通过环境变量 GRIST_SESSION_SECRET 设置此密钥。当未设置时，本软件会回退到硬编码的默认值。由于自 v1.1.16 以来生成的会话 ID 本身就具有密码学安全性，因此我们可能会在未来删除此通知。",
++        "Enable Grist Enterprise": "启用本软件企业版",
+         "Enterprise": "企业",
+         "checking": "检查中",
+         "Administrator Panel Unavailable": "管理员面板不可用",
+         "No information available": "无可用信息",
+-        "Grist allows different types of authentication to be configured, including SAML and OIDC.     We recommend enabling one of these if Grist is accessible over the network or being made available     to multiple people.": "Grist 允许配置不同类型的身份验证，包括 SAML 和 OIDC。如果 Grist 可通过网络访问或供多人使用，我们建议启用其中一种。",
++        "Grist allows different types of authentication to be configured, including SAML and OIDC.     We recommend enabling one of these if Grist is accessible over the network or being made available     to multiple people.": "本软件允许配置不同类型的身份验证，包括 SAML 和 OIDC。如果本软件可通过网络访问或供多人使用，我们建议启用其中一种。",
+         "Log Streaming": "日志流式传输",
+         "No record of last version check": "未检测到上次版本检查记录",
+         "{{count}} admin accounts_one": "{{count}} 管理账户",
+         "{{count}} admin accounts_other": "{{count}} 管理账户",
+         "On": "开启",
+-        "Grist Instance": "Grist 实例",
++        "Grist Instance": "本机实例",
+         "Auto-check weekly": "每周自动检查",
+-        "You can set up streaming of audit events from Grist to an external security information and event management (SIEM) system if you enable Grist Enterprise. {{contactUsLink}} to learn more.": "如果启用 Grist Enterprise，您可以设置将审计事件从 Grist 流式传输到外部安全信息和事件管理（SIEM）系统。如需了解更多信息，请访问{{contactUsLink}} 。",
++        "You can set up streaming of audit events from Grist to an external security information and event management (SIEM) system if you enable Grist Enterprise. {{contactUsLink}} to learn more.": "如果启用 企业版，您可以设置将审计事件从本软件流式传输到外部安全信息和事件管理（SIEM）系统。如需了解更多信息，请访问{{contactUsLink}} 。",
+         "Automatic checks are disabled. Set the environment variable GRIST_ALLOW_AUTOMATIC_VERSION_CHECKING to \"true\" to enable them.": "自动检查已禁用。将环境变量 GRIST_ALLOW_AUTOMATIC_VERSION_CHECKING 设为 \"true\"，即可启用自动检查。",
+         "auth error": "认证错误",
+         "configured": "已配置",
+@@ -1816,18 +1912,18 @@
+         "The users with administrative accounts": "拥有管理员权限的用户",
+         "Version {{versionNumber}}": "版本{{versionNumber}}",
+         "no admin accounts": "无管理员账户",
+-        "Are you sure you want to restart Grist?": "您确定要重启 Grist 吗？",
+-        "Grist is running in an environment that doesn't support restarting from the admin panel.": "Grist 当前运行的环境不支持从管理面板进行重启。",
++        "Are you sure you want to restart Grist?": "您确定要重启本软件吗？",
++        "Grist is running in an environment that doesn't support restarting from the admin panel.": "本软件当前运行的环境不支持从管理面板进行重启。",
+         "Restart": "重启",
+-        "Restart Grist": "重启 Grist",
+-        "Restart Grist to apply pending changes or resolve issues.": "请重启 Grist 以应用待处理的更改或解决问题。",
+-        "Restart Grist?": "重启 Grist?",
+-        "Restarting Grist...": "Grist 重启中...",
++        "Restart Grist": "重启本软件",
++        "Restart Grist to apply pending changes or resolve issues.": "请重启本软件以应用待处理的更改或解决问题。",
++        "Restart Grist?": "重启本软件?",
++        "Restarting Grist...": "本软件重启中...",
+         "This will apply any pending changes and briefly interrupt access for all users.": "此操作将应用所有待处理的更改，并会短暂中断所有用户的访问。",
+-        "You can still restart Grist manually.": "您仍然可以手动重启 Grist。",
++        "You can still restart Grist manually.": "您仍然可以手动重启本软件。",
+         "error in {{provider}}: {{verdict}}": "{{provider}} 出错：{{verdict}}",
+-        "Please restart Grist manually.": "请手动重启 Grist。",
+-        "Restart Grist to apply pending changes.": "请重启 Grist 以应用待处理的更改。",
++        "Please restart Grist manually.": "请手动重启本软件。",
++        "Restart Grist to apply pending changes.": "请重启本软件以应用待处理的更改。",
+         "Restart unavailable": "无法重启",
+         "Boot key": "启动密钥",
+         "Fallback authentication method": "备用身份验证方式",
+@@ -1835,7 +1931,7 @@
+         "Maintenance": "系统维护",
+         "Service status": "服务状态",
+         "Sign in with boot key": "使用启动密钥登录",
+-        "Take Grist out of service for maintenance": "将 Grist 下线以进行维护",
++        "Take Grist out of service for maintenance": "将本软件下线以进行维护",
+         "boot key": "启动密钥",
+         "disabled": "已禁用",
+         "enabled": "已启用",
+@@ -1846,15 +1942,15 @@
+         "Storage": "存储",
+         "Apply changes (manual restart required)": "应用更改（需要手动重启）",
+         "Base URL": "基础网址",
+-        "Changes have been saved. Restart Grist to apply them.": "更改已保存。请重启 Grist 以使更改生效。",
++        "Changes have been saved. Restart Grist to apply them.": "更改已保存。请重启本软件以使更改生效。",
+         "Edition": "版本",
+         "Its controls have moved to {{editionLink}} above.": "其控制项已移至上方的 {{editionLink}}。",
+-        "Restart the Grist server": "重启 Grist 服务器",
++        "Restart the Grist server": "重启 本机服务",
+         "Saving...": "保存中...",
+         "Server": "服务器",
+         "Server → Edition": "服务器->版本",
+-        "The URL where users and integrations reach this Grist server": "用户和集成应用访问此 Grist 服务器的网址",
+-        "What used to be called \"Grist Enterprise\" is now called \"Full Grist\".": "原‘Grist Enterprise’现已更名为‘Full Grist’。",
++        "The URL where users and integrations reach this Grist server": "用户和集成应用访问此 本机服务的网址",
++        "What used to be called \"Grist Enterprise\" is now called \"Full Grist\".": "原‘企业版’现已更名为‘完整版’。",
+         "moved to Edition": "已移至版本",
+         "Installation": "安装",
+         "Default permissions": "默认权限",
+@@ -1866,7 +1962,29 @@
+         "Dismissing...": "正在放弃更改...",
+         "How user actions can reach the outside world": "用户操作如何触达外部世界",
+         "Outgoing requests": "出站请求",
+-        "full Edition": "完整版"
++        "full Edition": "完整版",
++        "Apply changes": "应用更改",
++        "Grist is running in an environment that doesn't support restarting from the admin panel. Your change will be saved now, and takes effect the next time you restart Grist manually.": "本软件运行的环境不支持从管理面板重启。您的更改现在会被保存，并在您下次手动重启本软件时生效。",
++        "Switch to Community edition?": "切换到社区版？",
++        "Switch to full Grist?": "切换到完整版？",
++        "This will also apply your other pending changes:": "这同时会应用您的其他待处理更改：",
++        "Any document can run code with full access to this server.": "任何文档都可以运行能完全访问此服务器的代码。",
++        "Anyone can open this server": "任何人都可以打开此服务器",
++        "Could not read admin accounts": "无法读取管理员帐户",
++        "Could not run the {{name}} check": "无法运行 {{name}} 检查",
++        "Formulas are not sandboxed": "公式未在沙箱中运行",
++        "Health check is failing": "健康检查失败",
++        "No install admin": "未设置安装管理员",
++        "No sign-in method": "未设置登录方式",
++        "No sign-in method is set up. Anyone who can reach this server can see all data.": "未设置登录方式。任何能访问此服务器的人都可以看到所有数据。",
++        "Only the admin can sign in": "只有管理员可以登录",
++        "Sandbox is not working": "沙箱无法工作",
++        "Sandbox {{flavor}} is set up but fails to start.": "沙箱 {{flavor}} 已设置但启动失败。",
++        "Set GRIST_ADMIN_EMAIL so that someone can manage this server.": "请设置 GRIST_ADMIN_EMAIL，以便有人管理此服务器。",
++        "Sign-in is broken": "登录已损坏",
++        "Sign-in works only with the boot key. Set up a sign-in method so that other users can sign in.": "登录只能使用启动密钥。请设置登录方式，以便其他用户登录。",
++        "The server cannot open a websocket to its own public URL. Check your reverse proxy.": "服务器无法向其自己的公共 URL 打开 websocket。请检查您的反向代理。",
++        "Websockets do not work": "Websocket 无法工作"
+     },
+     "Menu": {
+         "Copy": "拷贝",
+@@ -1896,7 +2014,7 @@
+         "Create site": "创建站点",
+         "Go to your site": "转到您的站点",
+         "Work as a Team": "作为一个团队工作",
+-        "Billing is not supported in grist-core": "grist-core不支持计费",
++        "Billing is not supported in grist-core": "本软件不支持计费",
+         "Team site created": "团队站点已创建",
+         "Team url": "团队 url",
+         "Domain name is invalid": "域名无效",
+@@ -1928,7 +2046,7 @@
+     "FormContainer": {
+         "Build your own form": "创建自己的表单",
+         "Powered by": "驱动自",
+-        "Powered by Grist": "由 Grist 提供技术支持"
++        "Powered by Grist": "由数据表格工作台提供支持"
+     },
+     "Columns": {
+         "Remove Column": "删除列"
+@@ -1954,17 +2072,17 @@
+         "Unmap {{label}} (batch mode)": "解除映射{{label}} （批处理模式）"
+     },
+     "WelcomeCoachingCall": {
+-        "On the call, we'll take the time to understand your needs and tailor the call to you. We can show you the Grist basics, or start working with your data right away to build the dashboards you need.": "在通话中，我们会花时间了解您的需求，并为您量身定制通话内容。我们可以向您介绍 Grist 的基础知识，或者立即开始使用您的数据构建所需的仪表板。",
++        "On the call, we'll take the time to understand your needs and tailor the call to you. We can show you the Grist basics, or start working with your data right away to build the dashboards you need.": "在通话中，我们会花时间了解您的需求，并为您量身定制通话内容。我们可以向您介绍本软件的基础知识，或者立即开始使用您的数据构建所需的仪表板。",
+         "Schedule your {{freeCoachingCall}} with a member of our team.": "与我们的团队成员预约您的 {{freeCoachingCall}} 。",
+         "Schedule call": "预约通话",
+         "Maybe later": "或许稍后",
+         "free coaching call": "免费辅助热线",
+-        "You may also check out {{ourWeeklyWebinars}} to learn more about Grist.": "您还可以查看{{ourWeeklyWebinars}} ，了解有关 Grist 的更多信息。",
++        "You may also check out {{ourWeeklyWebinars}} to learn more about Grist.": "您还可以查看{{ourWeeklyWebinars}} ，了解有关本软件的更多信息。",
+         "our weekly webinars": "我们的每周网络研讨会",
+         "Free coaching call": "免费指导通话",
+-        "Grist 101": "Grist 101",
+-        "You may also check out our introductory webinar, {{ourWeeklyWebinars}}, designed to help new users                navigate the fundamentals of Grist.": "您也可以观看我们的入门网络研讨会 {{ourWeeklyWebinars}}，它专为帮助新用户掌握 Grist 的基础知识而设计。",
+-        "You may also check out our introductory webinar, {{ourWeeklyWebinars}}, designed to help new users navigate the fundamentals of Grist.": "您也可以观看我们的入门网络研讨会 {{ourWeeklyWebinars}}，它专为帮助新用户快速掌握 Grist 基础知识而设计。"
++        "Grist 101": "本软件 101",
++        "You may also check out our introductory webinar, {{ourWeeklyWebinars}}, designed to help new users                navigate the fundamentals of Grist.": "您也可以观看我们的入门网络研讨会 {{ourWeeklyWebinars}}，它专为帮助新用户掌握本软件的基础知识而设计。",
++        "You may also check out our introductory webinar, {{ourWeeklyWebinars}}, designed to help new users navigate the fundamentals of Grist.": "您也可以观看我们的入门网络研讨会 {{ourWeeklyWebinars}}，它专为帮助新用户快速掌握本软件基础知识而设计。"
+     },
+     "AuditLogStreamingConfig": {
+         "Enter token": "输入令牌",
+@@ -1986,7 +2104,7 @@
+         "Edit": "编辑",
+         "Splunk": "Splunk",
+         "Edit streaming destination": "编辑流式传输目标",
+-        "Set up streaming of audit events from Grist to an external security information and event management (SIEM) system like Splunk. {{learnMoreLink}}.": "设置将 Grist 的审计事件流式传输至外部安全信息和事件管理 (SIEM) 系统（如 Splunk）{{learnMoreLink}}。"
++        "Set up streaming of audit events from Grist to an external security information and event management (SIEM) system like Splunk. {{learnMoreLink}}.": "设置将本软件的审计事件流式传输至外部安全信息和事件管理 (SIEM) 系统（如 Splunk）{{learnMoreLink}}。"
+     },
+     "AuditLogsPage": {
+         "Contact us": "联系我们",
+@@ -1996,8 +2114,8 @@
+         "Audit logs for {{siteName}}": "{{siteName}}的审计日志",
+         "Log streaming": "日志流",
+         "upgrade your plan": "升级您的计划",
+-        "You can set up streaming of audit events from Grist to an external SIEM (security information and event management) system if you enable Grist Enterprise. {{contactUsLink}} to learn more.": "启用 Grist 企业版后，即可设置将审计事件从 Grist 流式传输至外部 SIEM（安全信息和事件管理）系统。{{contactUsLink}}了解更多。",
+-        "You can set up streaming of audit events from Grist to an external SIEM (security information and event management) system if you {{upgradePlanButton}}.": "{{upgradePlanButton}}后，即可设置将审计事件从 Grist 流式传输至外部 SIEM（安全信息和事件管理）系统。"
++        "You can set up streaming of audit events from Grist to an external SIEM (security information and event management) system if you enable Grist Enterprise. {{contactUsLink}} to learn more.": "启用 企业版后，即可设置将审计事件从本软件流式传输至外部 SIEM（安全信息和事件管理）系统。{{contactUsLink}}了解更多。",
++        "You can set up streaming of audit events from Grist to an external SIEM (security information and event management) system if you {{upgradePlanButton}}.": "{{upgradePlanButton}}后，即可设置将审计事件从本软件流式传输至外部 SIEM（安全信息和事件管理）系统。"
+     },
+     "CustomView": {
+         "Some required columns aren't mapped": "部分必要的列尚未映射",
+@@ -2018,9 +2136,9 @@
+         "Admin Panel": "管理面板",
+         "Opt in to Telemetry": "选择加入 Telemetry",
+         "Thank you! Your trust and support is greatly appreciated. Opt out any time from the {{link}} in the user menu.": "谢谢！非常感谢您的信任和支持。您可以通过用户菜单中的{{link}}随时退出。",
+-        "Support Grist": "支持 Grist",
++        "Support Grist": "支持我们",
+         "Opt in to telemetry to help us understand how the product is used, so that we can prioritize future improvements.": "选择使用遥测技术，帮助我们了解产品的使用情况，从而改进未来的开发。",
+-        "We only collect usage statistics, as detailed in our {{helpCenterLink}}, never document contents. Opt out any time from the {{supportGristLink}} in the user menu.": "我们只收集使用统计数据，详情请参见{{helpCenterLink}} ，绝不收集文档内容。您可以随时从{{supportGristLink}} 用户菜单中选择退出。"
++        "We only collect usage statistics, as detailed in our {{helpCenterLink}}, never document contents. Opt out any time from the {{supportGristLink}} in the user menu.": "我们只收集使用统计数据，详情请参见{{helpCenterLink}} ，绝不收集文档内容。您可以随时从{{support本软件Link}} 用户菜单中选择退出。"
+     },
+     "Field": {
+         "No choices configured": "未配置任何选项",
+@@ -2035,7 +2153,8 @@
+         "Submitting…": "提交中…",
+         "Clear selection for: {{-inputLabel}}": "清除选择：{{-inputLabel}}",
+         "Options for {{-inputLabel}}": "{{-inputLabel}} 的选项",
+-        "Search options for {{-inputLabel}}": "搜索 {{-inputLabel}} 的选项"
++        "Search options for {{-inputLabel}}": "搜索 {{-inputLabel}} 的选项",
++        "Are you sure you want to reset your form?": "确定要重置表单吗？"
+     },
+     "TimingPage": {
+         "Column ID": "列 ID",
+@@ -2085,8 +2204,8 @@
+         "Type here": "在此处输入",
+         "Welcome": "欢迎",
+         "Back": "返回",
+-        "Discover Grist in 3 minutes": "3分钟快速入门Grist",
+-        "Go hands-on with the Grist Basics tutorial": "动手实践 Grist 基础教程",
++        "Discover Grist in 3 minutes": "3分钟快速入门本软件",
++        "Go hands-on with the Grist Basics tutorial": "动手实践本软件基础教程",
+         "Go to the tutorial!": "进入教程！",
+         "Next step": "下一步",
+         "Skip step": "跳过步骤",
+@@ -2094,9 +2213,9 @@
+         "Your role": "您的角色",
+         "What is your role?": "您的角色是什么？",
+         "What organization are you with?": "您所在的组织是？",
+-        "What brings you to Grist (you can select multiple)?": "是什么吸引您使用Grist（您可以多选）？",
++        "What brings you to Grist (you can select multiple)?": "是什么吸引您使用本软件（您可以多选）？",
+         "Your organization": "您的组织",
+-        "Grist may look like a spreadsheet, but it doesn't always act like one. Discover what makes Grist different.": "Grist 看起来像电子表格，但并不完全像电子表格。了解 Grist 的与众不同之处。",
++        "Grist may look like a spreadsheet, but it doesn't always act like one. Discover what makes Grist different.": "本软件看起来像电子表格，但并不完全像电子表格。了解本软件的与众不同之处。",
+         "Product Development": "产品开发",
+         "Finance & Accounting": "财务与会计",
+         "Media Production": "媒体制作",
+@@ -2109,15 +2228,15 @@
+         "Other": "其他"
+     },
+     "ToggleEnterpriseWidget": {
+-        "Grist Enterprise is **enabled**.": "Grist 企业版**已启用**。",
+-        "An activation key is used to run Grist Enterprise after a trial period\nof 30 days has expired. Get an activation key by [contacting us]({{contactLink}}) today. You do\nnot need an activation key to run Grist Core.\n\nLearn more in our [Help Center]({{helpCenter}}).": "激活密钥用于在30天试用期结束后运行 Grist 企业版。\n立即通过[联系我们]({{contactLink}})获取激活密钥。\n您不需要激活密钥来运行 Grist Core。\n\n在我们的[帮助中心]({{helpCenter}})了解更多。",
+-        "Disable Grist Enterprise": "禁用 Grist 企业版",
+-        "An activation key is used to run Grist Enterprise after a trial period\nof 30 days has expired. Get an activation key by [signing up for Grist\nEnterprise]({{signupLink}}). You do not need an activation key to run\nGrist Core.\n\nLearn more in our [Help Center]({{helpCenter}}).": "激活密钥用于在30天试用期结束后运行 Grist 企业版。\n通过[注册 Grist 企业版]({{signupLink}})获取激活密钥。\n您不需要激活密钥来运行 Grist Core。\n\n在我们的[帮助中心]({{helpCenter}})了解更多信息。",
+-        "Enable Grist Enterprise": "启用 Grist 企业版",
++        "Grist Enterprise is **enabled**.": "企业版**已启用**。",
++        "An activation key is used to run Grist Enterprise after a trial period\nof 30 days has expired. Get an activation key by [contacting us]({{contactLink}}) today. You do\nnot need an activation key to run Grist Core.\n\nLearn more in our [Help Center]({{helpCenter}}).": "激活密钥用于在30天试用期结束后运行 企业版。\n立即通过[联系我们]({{contactLink}})获取激活密钥。\n您不需要激活密钥来运行 核心版。\n\n在我们的[帮助中心]({{helpCenter}})了解更多。",
++        "Disable Grist Enterprise": "禁用 企业版",
++        "An activation key is used to run Grist Enterprise after a trial period\nof 30 days has expired. Get an activation key by [signing up for Grist\nEnterprise]({{signupLink}}). You do not need an activation key to run\nGrist Core.\n\nLearn more in our [Help Center]({{helpCenter}}).": "激活密钥用于在30天试用期结束后运行 企业版。\n通过[注册 企业版]({{signupLink}})获取激活密钥。\n您不需要激活密钥来运行 核心版。\n\n在我们的[帮助中心]({{helpCenter}})了解更多信息。",
++        "Enable Grist Enterprise": "启用 企业版",
+         "Activate": "激活",
+         "Activation key": "激活密钥",
+-        "An activation key is used to run Grist Enterprise after a trial period\n        of 30 days has expired. Get an activation key by [signing up for Grist\n        Enterprise]({{signupLink}}). You do not need an activation key to run\n        Grist Core.": "如果想在30天试用期结束后继续运行 Grist Enterprise,\n需要激活密钥。通过[注册 Grist Enterprise]({{signupLink}})可获取激活密钥。\n运行 Grist Core 无需激活密钥。",
+-        "An active subscription is required to continue using Grist Enterprise. You can\nyou activate your subscription by [signing up for Grist Enterprise ]({{signupLink}}) and pasting your\nactivation key below.": "继续使用 Grist Enterprise 需要激活订阅。您可以\n注册 Grist Enterprise ]({{signupLink}}) 并在下面粘贴您的激活密钥。",
++        "An activation key is used to run Grist Enterprise after a trial period\n        of 30 days has expired. Get an activation key by [signing up for Grist\n        Enterprise]({{signupLink}}). You do not need an activation key to run\n        Grist Core.": "如果想在30天试用期结束后继续运行 企业版,\n需要激活密钥。通过[注册 企业版]({{signupLink}})可获取激活密钥。\n运行 核心版 无需激活密钥。",
++        "An active subscription is required to continue using Grist Enterprise. You can\nyou activate your subscription by [signing up for Grist Enterprise ]({{signupLink}}) and pasting your\nactivation key below.": "继续使用 企业版 需要激活订阅。您可以\n注册 企业版 ]({{signupLink}}) 并在下面粘贴您的激活密钥。",
+         "Copy to clipboard": "复制到剪贴板",
+         "Expiration date": "过期时间",
+         "Installation ID copied to clipboard": "安装 ID 已复制到剪贴板",
+@@ -2125,21 +2244,26 @@
+         "Learn more in our [Help Center]({{helpCenter}}).": "如需了解更多信息，请访问我们的 [帮助中心]({{helpCenter}})。",
+         "Paste your activation key": "粘贴激活密钥",
+         "Plan name": "计划名称",
+-        "To continue using Grist Enterprise, you need to\n                  [contact us]({{signupLink}}) to get your activation key.": "要继续使用 Grist Enterprise，您需要\n[联系我们]({{signupLink}}) 获取激活密钥。",
+-        "You are currently trialing Grist Enterprise.": "您正在试用 Grist Enterprise。",
++        "To continue using Grist Enterprise, you need to\n                  [contact us]({{signupLink}}) to get your activation key.": "要继续使用 企业版，您需要\n[联系我们]({{signupLink}}) 获取激活密钥。",
++        "You are currently trialing Grist Enterprise.": "您正在试用 企业版。",
+         "You do not have an active subscription.": "您没有激活订阅。",
+         "Your activation key has expired due to exceeding limits.": "由于超出限制，您的激活密钥已过期。",
+         "Your instance will be in **read-only** mode in **{{days}}** day(s).": "您的实例将在 **{{days}}** 天内处于**只读**模式。",
+         "Your subscription expired on {{date}}.": "您的订阅已于{{date}} 到期。",
+-        "Your trial period has expired on **{{expireAt}}**. To continue using Grist Enterprise, you need to\n[sign up for Grist Enterprise]({{signupLink}}) and paste your activation key below.": "您的试用期已于 **{{expireAt}}** 到期。要继续使用 Grist Enterprise，您需要\n[注册 Grist Enterprise]({{signupLink}}) 并在下面粘贴您的激活密钥。",
++        "Your trial period has expired on **{{expireAt}}**. To continue using Grist Enterprise, you need to\n[sign up for Grist Enterprise]({{signupLink}}) and paste your activation key below.": "您的试用期已于 **{{expireAt}}** 到期。要继续使用 企业版，您需要\n[注册 企业版]({{signupLink}}) 并在下面粘贴您的激活密钥。",
+         "Installation seats": "安装席位",
+-        "An activation key is used to run Full Grist after a trial period\n        of 30 days has expired. Get an activation key by [signing up for Grist\n        Enterprise]({{signupLink}}). You do not need an activation key to run\n        Grist Community Edition.": "30 天试用期结束后，需使用激活密钥才能运行 Grist 完整版。\n请注册 [Grist 企业版]({{signupLink}})以获取激活密钥。\n运行 Grist 社区版无需激活密钥。",
+-        "An activation key is used to run Full Grist after a trial period\nof 30 days has expired. Get an activation key by [contacting us]({{contactLink}}) today. You do\nnot need an activation key to run Grist Community Edition.\n\nLearn more in our [Help Center]({{helpCenter}}).": "30 天试用期结束后，需使用激活密钥才能运行 Grist 完整版。\n请今天就[联系我们]({{contactLink}})以获取激活密钥。\n运行 Grist 社区版无需激活密钥。\n\n更多详情请访问我们的[帮助中心]({{helpCenter}})。",
+-        "An active subscription is required to continue using Full Grist. You can\nyou activate your subscription by [signing up for Full Grist ]({{signupLink}}) and pasting your\nactivation key below.": "需保持有效订阅才能继续使用 Grist 完整版。\n\n您可以注册 [Grist 完整版]({{signupLink}})并在下方粘贴激活密钥，以激活您的订阅。",
+-        "Enable Full Grist": "启用 Grist 完整版",
+-        "To continue using Full Grist, you need to\n                  [contact us]({{signupLink}}) to get your activation key.": "如需继续使用 Grist 完整版，\n请[联系我们]({{signupLink}})获取激活密钥。",
+-        "You are currently trialing Full Grist.": "您当前正在试用 Grist 完整版。",
+-        "Your trial period has expired on **{{expireAt}}**. To continue using Full Grist, you need to\n[sign up for Full Grist]({{signupLink}}) and paste your activation key below.": "您的试用期已于 {{expireAt}} 结束。\n如需继续使用 Grist 完整版，请注册 [Grist 完整版]({{signupLink}})并在下方粘贴您的激活密钥。"
++        "An activation key is used to run Full Grist after a trial period\n        of 30 days has expired. Get an activation key by [signing up for Grist\n        Enterprise]({{signupLink}}). You do not need an activation key to run\n        Grist Community Edition.": "30 天试用期结束后，需使用激活密钥才能运行 完整版。\n请注册 [企业版]({{signupLink}})以获取激活密钥。\n运行 社区版无需激活密钥。",
++        "An activation key is used to run Full Grist after a trial period\nof 30 days has expired. Get an activation key by [contacting us]({{contactLink}}) today. You do\nnot need an activation key to run Grist Community Edition.\n\nLearn more in our [Help Center]({{helpCenter}}).": "30 天试用期结束后，需使用激活密钥才能运行 完整版。\n请今天就[联系我们]({{contactLink}})以获取激活密钥。\n运行 社区版无需激活密钥。\n\n更多详情请访问我们的[帮助中心]({{helpCenter}})。",
++        "An active subscription is required to continue using Full Grist. You can\nyou activate your subscription by [signing up for Full Grist ]({{signupLink}}) and pasting your\nactivation key below.": "需保持有效订阅才能继续使用 完整版。\n\n您可以注册 [完整版]({{signupLink}})并在下方粘贴激活密钥，以激活您的订阅。",
++        "Enable Full Grist": "启用 完整版",
++        "To continue using Full Grist, you need to\n                  [contact us]({{signupLink}}) to get your activation key.": "如需继续使用 完整版，\n请[联系我们]({{signupLink}})获取激活密钥。",
++        "You are currently trialing Full Grist.": "您当前正在试用 完整版。",
++        "Your trial period has expired on **{{expireAt}}**. To continue using Full Grist, you need to\n[sign up for Full Grist]({{signupLink}}) and paste your activation key below.": "您的试用期已于 {{expireAt}} 结束。\n如需继续使用 完整版，请注册 [完整版]({{signupLink}})并在下方粘贴您的激活密钥。",
++        "Copy": "复制",
++        "Good news: it can stay free.": "好消息：可以继续免费使用。",
++        "Installation ID": "安装 ID",
++        "Provide this when requesting an activation key. Keys are tied to your installation ID.": "申请激活密钥时请提供此 ID。密钥与您的安装 ID 绑定。",
++        "[Free activation keys]({{learnMoreLink}}) are available to individuals and small orgs under US $1 million total annual funding. For larger orgs, see [pricing]({{pricingLink}}).": "年总资金低于 100 万美元的个人和小型组织可获得[免费激活密钥]({{learnMoreLink}})。较大的组织请参阅[定价]({{pricingLink}})。"
+     },
+     "CustomWidgetGallery": {
+         "Custom URL": "自定义 URL",
+@@ -2152,7 +2276,7 @@
+         "Change widget": "更改小部件",
+         "Choose custom widget": "选择自定义小部件",
+         "Community Widget": "社区小部件",
+-        "Grist Widget": "Grist 小部件",
++        "Grist Widget": "自定义小部件",
+         "Last updated:": "上次更新：",
+         "Learn more about custom widgets": "了解有关自定义小部件的更多信息",
+         "No matching widgets": "没有匹配的小部件",
+@@ -2214,12 +2338,22 @@
+     "markdown": {
+         "The toggle is **on**": "此开关已**打开**",
+         "The toggle is **off**": "此开关已**关闭**",
+-        "# New Markdown Function\n *\n *      We can _write_ [the usual Markdown](https://markdownguide.org) *inside*\n *      a Grainjs element.": "# 新的 Markdown 功能\n*\n* 我们可以*在* Grainjs 元素内部_书写_ [常规的 Markdown 样式](https://markdownguide.org)\n* 文本。"
++        "# New Markdown Function\n *\n *      We can _write_ [the usual Markdown](https://markdownguide.org) *inside*\n *      a Grainjs element.": "# 新的 Markdown 功能\n*\n* 我们可以*在* Grainjs 元素内部_书写_ [常规的 Markdown 样式](https://markdownguide.org)\n* 文本。",
++        "# New Markdown Function\n *\n *      We can _write_ [the usual Markdown](https:": {
++            "": {
++                "markdownguide.org) *inside*\n *      a Grainjs element.": "# 新的 Markdown 函数\n *\n *      我们可以在 Grainjs 元素*内部*编写[常见的 Markdown](https://markdownguide.org)。"
++            }
++        }
+     },
+     "markdown.d": {
+         "The toggle is **off**": "此开关已**关闭**",
+         "The toggle is **on**": "此开关已**打开**",
+-        "# New Markdown Function\n *\n *      We can _write_ [the usual Markdown](https://markdownguide.org) *inside*\n *      a Grainjs element.": "# 新的 Markdown 功能\n*\n* 我们现在可以*在* Grainjs 元素内部_书写_ [常规的 Markdown](https://markdownguide.org)  样式文本。"
++        "# New Markdown Function\n *\n *      We can _write_ [the usual Markdown](https://markdownguide.org) *inside*\n *      a Grainjs element.": "# 新的 Markdown 功能\n*\n* 我们现在可以*在* Grainjs 元素内部_书写_ [常规的 Markdown](https://markdownguide.org)  样式文本。",
++        "# New Markdown Function\n *\n *      We can _write_ [the usual Markdown](https:": {
++            "": {
++                "markdownguide.org) *inside*\n *      a Grainjs element.": "# 新的 Markdown 函数\n *\n *      我们可以在 Grainjs 元素*内部*编写[常见的 Markdown](https://markdownguide.org)。"
++            }
++        }
+     },
+     "buildReassignModal": {
+         "Cancel": "取消",
+@@ -2268,13 +2402,143 @@
+         "Insert the current date": "插入当前日期",
+         "Maximize the active section": "最大化活动部分",
+         "Move down one page of records, or to next record in a card list": "下移一页记录，或移至卡片列表中的下一条记录",
+-        "Move downward five records": "向下移动五个记录"
++        "Move downward five records": "向下移动五个记录",
++        "Show accessibility options": "显示无障碍选项",
++        "Activate assistant": "激活助手",
++        "Add a new viewsection to the currently active view": "向当前活动视图添加一个新的视图区",
++        "Adds all elements above the cursor to the selected range": "将光标上方的所有元素加入选区",
++        "Adds all elements below the cursor to the selected range": "将光标下方的所有元素加入选区",
++        "Adds all elements to the left of the cursor to the selected range": "将光标左侧的所有元素加入选区",
++        "Adds all elements to the right of the cursor to the selected range": "将光标右侧的所有元素加入选区",
++        "Adds the currently selected column(ascending) to the current view's sort spec": "将当前选中的列（升序）加入当前视图的排序设置",
++        "Adds the currently selected column(descending) to the current view's sort spec": "将当前选中的列（降序）加入当前视图的排序设置",
++        "Adds the element above the cursor to the selected range": "将光标上方的元素加入选区",
++        "Adds the element below the cursor to the selected range": "将光标下方的元素加入选区",
++        "Adds the element to the left of the cursor to the selected range": "将光标左侧的元素加入选区",
++        "Adds the element to the right of the cursor to the selected range": "将光标右侧的元素加入选区",
++        "Clear the selected columns": "清除所选列",
++        "Clears the current copy selection, if any": "清除当前的复制选区（如有）",
++        "Clears the currently selected cells": "清除当前选中的单元格",
++        "Clears the section links in the current view": "清除当前视图中的区链接",
++        "Clears the section links in the current viewsection": "清除当前视图区中的区链接",
++        "Collapse the currently active viewsection": "折叠当前活动视图区",
++        "Convert the selected columns from formula to data": "将所选列从公式转换为数据",
++        "Copy anchor link": "复制锚点链接",
++        "Copy current selection to clipboard": "将当前选区复制到剪贴板",
++        "Copy current selection to clipboard including headers": "将当前选区（包括标题）复制到剪贴板",
++        "Creates form for active table": "为当前表创建表单",
++        "Cut current selection to clipboard": "将当前选区剪切到剪贴板",
++        "Delete collapsed viewsection": "删除已折叠的视图区",
++        "Delete the currently active viewsection": "删除当前活动视图区",
++        "Delete the currently selected columns": "删除当前选中的列",
++        "Delete the currently selected record(s)": "删除当前选中的记录",
++        "Detach active editor": "分离当前编辑器",
++        "Discard changes to a cell value": "放弃对单元格值的更改",
++        "Display Grist documentation": "显示帮助文档",
++        "Display shortcuts pane": "显示快捷键面板",
++        "Duplicate the currently active viewsection": "复制当前活动视图区",
++        "Duplicate the currently selected record(s)": "复制当前选中的记录",
++        "Edit record layout": "编辑记录布局",
++        "Enter text into currently-selected cell and start editing": "在当前选中的单元格中输入文本并开始编辑",
++        "Enters section linking mode in the current view": "在当前视图中进入区链接模式",
++        "Exits section linking mode in the current view": "在当前视图中退出区链接模式",
++        "Expand collapsed viewsection": "展开已折叠的视图区",
++        "Find": "查找",
++        "Find next occurrence": "查找下一个",
++        "Find previous occurrence": "查找上一个",
++        "Finish editing a cell and save without moving to next record": "完成单元格编辑并保存，不移动到下一条记录",
++        "Finish editing a cell, saving the value": "完成单元格编辑并保存值",
++        "Focus next page panel or widget": "聚焦到下一个页面面板或组件",
++        "Focus previous page panel or widget": "聚焦到上一个页面面板或组件",
++        "Freeze or unfreeze selected columns": "冻结或取消冻结所选列",
++        "Hide the currently selected columns": "隐藏当前选中的列",
++        "Move downward to next record or field": "向下移动到下一条记录或下一个字段",
++        "Move left to the previous field": "向左移动到上一个字段",
++        "Move right to the next field": "向右移动到下一个字段",
++        "Move to the next field, saving changes if editing a value": "移动到下一个字段，若正在编辑值则保存更改",
++        "Move to the previous field, saving changes if editing a value": "移动到上一个字段，若正在编辑值则保存更改",
++        "Move up one page of records, or to previous record in a card list": "向上移动一页记录，或在卡片列表中移动到上一条记录",
++        "Move upward five records": "向上移动五条记录",
++        "Move upward to previous record or field": "向上移动到上一条记录或上一个字段",
++        "Moves the cursor to the correct location": "将光标移动到正确位置",
++        "Open Custom widget configuration screen": "打开自定义组件配置界面",
++        "Open comment thread": "打开评论串",
++        "Open next page": "打开下一页",
++        "Open previous page": "打开上一页",
++        "Opens document list": "打开文档列表",
++        "Paste clipboard contents at cursor": "在光标处粘贴剪贴板内容",
++        "Print currently selected page widget": "打印当前选中的页面组件",
++        "Rename the currently selected column": "重命名当前选中的列",
++        "Reverts the sections links to the saved links the current view": "将区链接恢复为当前视图已保存的链接",
++        "Saves the sections links in the current view": "保存当前视图中的区链接",
++        "Selects all currently displayed cells": "选中当前显示的所有单元格",
++        "Shortcut to data selection tab": "跳转到数据选择标签页的快捷键",
++        "Shortcut to focus view tab if creator panel is open": "创建器面板打开时聚焦到视图标签页的快捷键",
++        "Shortcut to open document tab": "打开文档标签页的快捷键",
++        "Shortcut to open field tab": "打开字段标签页的快捷键",
++        "Filter this column by just this cell's value": "仅按此单元格的值筛选此列",
++        "Open the context menu": "打开右键菜单",
++        "Toggle the screen reader improvements": "切换屏幕阅读器改进",
++        "Open the current column menu": "打开当前列菜单",
++        "Open the current row menu": "打开当前行菜单",
++        "When focused on a page panel, focus next landmark": "焦点位于页面面板时，聚焦到下一个地标",
++        "When focused on a page panel, focus previous landmark": "焦点位于页面面板时，聚焦到上一个地标",
++        "When focused on a widget, move focus between widget and widget header": "焦点位于组件时，在组件与组件标题栏之间移动焦点",
++        "Open the formula assistant": "打开公式助手",
++        "Shortcut to close the inner left panel": "关闭内层左侧面板的快捷键",
++        "Shortcut to open the inner left panel": "打开内层左侧面板的快捷键",
++        "Toggle the assistant": "切换助手",
++        "Save the code of a custom widget in its editor": "在编辑器中保存自定义组件的代码"
+     },
+     "ParseOptions": {
+-        "First row contains headers": "第一行包含表头"
++        "First row contains headers": "第一行包含表头",
++        "Close": "关闭",
++        "Update preview": "更新预览",
++        "Convert quoted fields": "转换带引号的字段",
++        "Escape character": "转义字符",
++        "Field separator": "字段分隔符",
++        "Line terminator": "行结束符",
++        "Number of rows": "行数",
++        "Quote character": "引号字符",
++        "Quotes in fields are doubled": "字段中的引号会加倍",
++        "Skip leading whitespace": "跳过前导空白",
++        "Start with row": "起始行",
++        "Character encoding. See [the supported codecs]({{link}})": "字符编码。参见[支持的编解码器]({{link}})"
+     },
+     "OpenAccessibilityModal": {
+-        "On a document page, keyboard navigation is first locked on the current widget.": "在文档页面中，键盘导航首先锁定在当前小部件上。"
++        "On a document page, keyboard navigation is first locked on the current widget.": "在文档页面中，键盘导航首先锁定在当前小部件上。",
++        " or ": " 或 ",
++        "\"Regions\" are what we call the different parts of the user interface:": "「区域」是我们对用户界面不同部分的称呼：",
++        "Accessibility": "无障碍",
++        "Close": "关闭",
++        "Finally, the right panel – or the creator panel – is only available through its own shortcut and is not included in the next and previous region cycle.": "最后，右侧面板——即创建器面板——只能通过它自己的快捷键打开，不包含在上一个/下一个区域的循环中。",
++        "Focus on other parts of the user interface using the following shortcuts:": "使用以下快捷键聚焦到用户界面的其他部分：",
++        "High contrast theme": "高对比度主题",
++        "Keyboard navigation": "键盘导航",
++        "On document pages, each [widget]({{supportPageUrl}}) is a region that can receive focus.": "在文档页面上，每个[组件]({{supportPageUrl}})都是一个可以获得焦点的区域。",
++        "On non-document pages, the main content area is a region.": "在非文档页面上，主内容区是一个区域。",
++        "Other important keyboard shortcuts": "其他重要快捷键",
++        "The left panel, home of the main navigation.": "左侧面板，主导航所在之处。",
++        "The top panel, or the document header.": "顶部面板，即文档标题栏。",
++        "To see other available themes, go to your {{profileSettingsLink}}.": "要查看其他可用主题，请前往您的{{profileSettingsLink}}。",
++        "Use the high contrast theme (light appearance)": "使用高对比度主题（浅色外观）",
++        "You are currently **not using** the high contrast theme.": "您当前**未使用**高对比度主题。",
++        "You are currently using the high contrast theme.": "您当前正在使用高对比度主题。",
++        "profile settings": "个人资料设置",
++        "{{accessibilityModal}} Show the accessibility options (this modal)": "{{accessibilityModal}} 显示无障碍选项（此弹窗）",
++        "{{creatorPanelShortcut}} Focus to and from the creator panel": "{{creatorPanelShortcut}} 在创建器面板之间切换焦点",
++        "{{nextRegionShortcut}} Focus on the next region": "{{nextRegionShortcut}} 聚焦到下一个区域",
++        "{{prevRegionShortcut}} Focus on the previous region": "{{prevRegionShortcut}} 聚焦到上一个区域",
++        "{{shortcutsModal}} Show the complete list of keyboard shortcuts": "{{shortcutsModal}} 显示完整的快捷键列表",
++        "Enable screen reader improvements (keyboard shortcut: {{shortcut}})": "启用屏幕阅读器改进（快捷键：{{shortcut}}）",
++        "Use your screen reader's focus mode, or disable Quick Nav if you use VoiceOver.": "请使用屏幕阅读器的焦点模式；如果您使用 VoiceOver，请关闭快速导航。",
++        "Please first read the \"Keyboard navigation\" section above to understand how to navigate across the interface's regions: specific keyboard shortcuts need to be used.": "请先阅读上方的「键盘导航」部分，了解如何在界面的各个区域之间导航：需要使用特定的快捷键。",
++        "Screen reader navigation": "屏幕阅读器导航",
++        "Warning: screen reader support is a work-in-progress in Grist and is improving over time. Feedback is greatly appreciated!": "注意：本软件的屏幕阅读器支持仍在完善中，并会持续改进。非常欢迎反馈！",
++        "While not mandatory, you can enable screen reader improvements for a better navigation experience:": "虽然不是必须的，您可以启用屏幕阅读器改进以获得更好的导航体验：",
++        "We recommend using Firefox, Chrome or Edge in order to use Grist with a screen reader.": "我们建议使用 Firefox、Chrome 或 Edge 配合屏幕阅读器使用本软件。",
++        "When focus is on a panel, the same shortcut lets you jump between predefined landmarks, making it easier to quickly navigate inside that panel.": "当焦点位于某个面板时，同一快捷键可让您在预定义的地标之间跳转，更方便地在面板内快速导航。",
++        "When focus is on a widget, {{nextJumpTargetShortcut}} toggles focus between the widget and its header.": "当焦点位于某个组件时，{{nextJumpTargetShortcut}} 可在组件与其标题栏之间切换焦点。"
+     },
+     "DocList": {
+         "Last edited": "最后编辑",
+@@ -2354,15 +2618,17 @@
+         "Learn more.": "了解更多。",
+         "Press Enter to apply suggested formula.": "按回车键应用建议的公式。",
+         "Sign Up for Free": "免费注册",
+-        "Sign up for a free Grist account to start using the AI Assistant.": "注册免费的 Grist 账号，即可开始使用 AI 助手。",
+-        "Upgrade to Grist Enterprise to try the new Grist Assistant. {{learnMoreLink}}": "升级至 Grist 企业版，即可体验全新的 Grist 助手。{{learnMoreLink}}",
++        "Sign up for a free Grist account to start using the AI Assistant.": "注册免费的 帐户，即可开始使用 AI 助手。",
++        "Upgrade to Grist Enterprise to try the new Grist Assistant. {{learnMoreLink}}": "升级至 企业版，即可体验全新的本软件助手。{{learnMoreLink}}",
+         "What do you need help with?": "有什么我可以帮您的？",
+         "You have used all available credits.": "您已用完所有可用额度。",
+         "You have {{numCredits}} remaining credits.": "您还剩余 {{numCredits}} 个可用额度。",
+         "start a new chat": "新建对话",
+         "upgrade to the Pro Team plan": "升级至专业团队版套餐",
+         "upgrade your plan": "升级套餐",
+-        "The conversation has become too long and I can no longer respond effectively. Please {{startANewChatButton}} to continue receiving assistance.": "当前对话过长，我已无法有效回复。请 {{startANewChatButton}} 以继续获取帮助。"
++        "The conversation has become too long and I can no longer respond effectively. Please {{startANewChatButton}} to continue receiving assistance.": "当前对话过长，我已无法有效回复。请 {{startANewChatButton}} 以继续获取帮助。",
++        "The session has become too long and I can no longer respond effectively. Please {{startANewSessionButton}} to continue receiving assistance.": "会话已过长，我无法再有效地回复。请{{startANewSessionButton}}以继续获得帮助。",
++        "start a new session": "开始新会话"
+     },
+     "apiconsole": {
+         "Are you sure you want to delete the following?": "确定要删除以下内容吗？",
+@@ -2377,8 +2643,8 @@
+         "...loading": "...加载中"
+     },
+     "VersionUpdateBanner": {
+-        "There is a critical Grist update available.\nConsider upgrading to version {{version}} as soon as possible.": "Grist 有重要更新可用。\n请尽快升级至 {{version}} 版本。",
+-        "Your Grist version is outdated.\nConsider upgrading to version {{version}} as soon as possible.": "您的 Grist 版本已过时。\n请尽快升级至 {{version}} 版本。"
++        "There is a critical Grist update available.\nConsider upgrading to version {{version}} as soon as possible.": "本软件有重要更新可用。\n请尽快升级至 {{version}} 版本。",
++        "Your Grist version is outdated.\nConsider upgrading to version {{version}} as soon as possible.": "您的本软件版本已过时。\n请尽快升级至 {{version}} 版本。"
+     },
+     "ExternalAttachmentBanner": {
+         "Recommendation: {{storageRecommendation}}\nWhen storing large attachments, or many of them, we recommend\nkeeping them in external storage. This document is currently\nusing internal storage for attachments, which keeps it\nself-contained but may limit performance.": "建议：{{storageRecommendation}}\n当存储大型附件或附件数量较多时，\n我们建议将其保存在外部存储中。\n当前文档的附件使用的是内部存储，\n这虽然能保持文档的完整性，但可能会限制系统性能。",
+@@ -2386,7 +2652,7 @@
+     },
+     "ToggleEnterpriseModel": {
+         "Please wait for the previous operation to complete.": "请等待上一个操作完成。",
+-        "Timed out on waiting for the Grist backend to restart": "等待 Grist 后端重启超时"
++        "Timed out on waiting for the Grist backend to restart": "等待 后端服务重启超时"
+     },
+     "Experiments": {
+         "Disable feature": "禁用此功能",
+@@ -2399,6 +2665,1127 @@
+         "You are about to disable this experimental feature: {{experiment}}": "您即将禁用此实验性功能：{{experiment}}",
+         "You are about to enable this experimental feature: {{experiment}}": "您即将启用此实验性功能：{{experiment}}",
+         "{{experiment}} disabled.": "{{experiment}} 已禁用。",
+-        "{{experiment}} enabled.": "{{experiment}} 已启用。"
++        "{{experiment}} enabled.": "{{experiment}} 已启用。",
++        "Notifications": "通知",
++        "OAuth apps": "OAuth 应用",
++        "Simulate deployment as core": "模拟以核心版部署"
++    },
++    "AirtableImportUI": {
++        "[Generate a token]({{url}}) in your Airtable account with scopes that include at least **\\`schema.bases:read\\`** and **\\`data.records:read\\`**.\n\nYour token is never sent to Grist's servers, and is only used to make API calls to Airtable from your browser.": "[生成令牌]({{url}})，在您的 Airtable 帐户中生成，其权限范围至少包括 **\\`schema.bases:read\\`** 和 **\\`data.records:read\\`**.\n\nYour token is never sent to 本软件's servers, 和 is only used to make API calls to Airtable from your browser.",
++        "Back": "返回",
++        "Cancel": "取消",
++        "Choose an Airtable base to import from": "选择要从中导入的 Airtable 基地",
++        "Choose destination": "选择目标",
++        "Connect": "连接",
++        "Connect with Airtable": "连接 Airtable",
++        "Connect your Airtable account to access your bases.": "连接您的 Airtable 帐户以访问您的基地。",
++        "Connected via {{method}}": "通过 {{method}} 连接",
++        "Connecting...": "连接中…",
++        "Continue": "继续",
++        "Destination": "目标",
++        "Disconnect": "断开连接",
++        "Existing tables": "现有表",
++        "Failed to fetch base schema": "获取基地结构失败",
++        "Failed to fetch bases": "获取基地失败",
++        "Grist configuration required": "需要先完成本软件配置",
++        "Import from {{baseName}} in progress. Do not navigate away from this page.": "正在从 {{baseName}} 导入。请不要离开此页面。",
++        "Import tables": "导入表",
++        "Import {{count}} tables_one": "导入 {{count}} 个表",
++        "Import {{count}} tables_other": "导入 {{count}} 个表",
++        "Make sure your token has the correct permissions.": "请确保您的令牌具有正确的权限。",
++        "New table": "新建表",
++        "New table: structure only": "新建表：仅结构",
++        "No bases found": "未找到基地",
++        "OAuth": "OAuth",
++        "OAuth credentials not configured. Please set OAUTH2_AIRTABLE_CLIENT_ID and OAUTH2_AIRTABLE_CLIENT_SECRET, or use personal access token.": "OAuth 凭据未配置。请设置 OAUTH2_AIRTABLE_CLIENT_ID 和 OAUTH2_AIRTABLE_CLIENT_SECRET，或使用个人访问令牌。",
++        "Personal access token": "个人访问令牌",
++        "Please enter a personal access token": "请输入个人访问令牌",
++        "Refresh": "刷新",
++        "Select tables to import from {{baseName}}": "选择要从 {{baseName}} 导入的表",
++        "Skip": "跳过",
++        "Source tables": "源表",
++        "Structure only": "仅结构",
++        "Use personal access token instead": "改用个人访问令牌",
++        "loading your bases...": "正在加载您的基地…",
++        "loading your tables...": "正在加载您的表…",
++        "or": "或",
++        "{{count}} warnings_one": "{{count}} 条警告",
++        "{{count}} warnings_other": "{{count}} 条警告",
++        "The more convenient ‘Connect with Airtable’ option can be configured by the installation administrator. [Learn more.]({{url}})": "更方便的「连接 Airtable」选项可由安装管理员配置。[了解更多。]({{url}})",
++        "Use personal access token": "使用个人访问令牌"
++    },
++    "EditionSection": {
++        "On": "开",
++        "Choose which edition of Grist to run on this server": "选择在此服务器上运行哪个版本",
++        "Choose which edition of Grist to run on this server.": "选择在此服务器上运行哪个版本。",
++        "Community edition": "社区版",
++        "Confirm edition": "确认版本",
++        "Edition": "版本",
++        "Full Grist": "完整版",
++        "Full Grist is enabled via environment variable.": "完整版通过环境变量启用。",
++        "I understand I am running Grist Community edition": "我了解我正在运行社区版",
++        "Learn more.": "了解更多。",
++        "See how to enable it.": "查看如何启用。",
++        "The free and open-source heart of Grist, with everything you need to open and edit Grist documents, control access, create forms, connect to single sign-on (SSO) providers, and much more.": "免费开源的核心，包含打开和编辑文档、控制访问、创建表单、连接单点登录 (SSO) 提供商等一切所需功能。",
++        "The full Grist experience, with all features enabled for improved security, governance, and collaboration.": "完整的体验，启用了所有功能，以增强安全性、治理和协作。",
++        "You have 30 days to enter an activation key. Free activation keys are available to individuals and small orgs with less than US $1 million in total annual funding. {{learnMoreLink}} For larger orgs, see {{pricingLink}}.": "您有 30 天时间输入激活密钥。年总资金低于 100 万美元的个人和小型组织可获得免费激活密钥。{{learnMoreLink}} 较大的组织请参阅 {{pricingLink}}。",
++        "Your installation does not bundle the Full Grist edition. Want Full Grist? {{enableLink}}": "您的安装未捆绑完整版。想要完整版？{{enableLink}}",
++        "community": "社区版",
++        "full": "完整版",
++        "pricing": "定价",
++        "Cancel": "取消",
++        "Community": "社区",
++        "Downgrade": "降级",
++        "Downgrade to Community Edition": "降级到社区版",
++        "Downgrade to Community edition? Full Grist features are disabled after restart. This is reversible.": "降级到社区版？完整版功能将在重启后禁用。此操作可逆。",
++        "For automations, MCP server, AI assistant, OIDC": {
++            "SAML support, email notifications, admin controls, audit logging and more, switch to the full Grist edition.": "如需自动化、MCP 服务器、AI 助手、OIDC/SAML 支持、邮件通知、管理控制、审计日志等功能，请切换到完整版。"
++        },
++        "Free activation keys": "免费激活密钥",
++        "Restart Grist to apply this change.": "重启本软件以应用此更改。",
++        "Switch to Full Grist": "切换到完整版",
++        "This server runs the full edition of Grist, with advanced security, governance, MCP server, automations, email notifications, and collaboration features.": "此服务器运行完整版，具有高级安全性、治理、MCP 服务器、自动化、邮件通知和协作功能。",
++        "You are running the Grist Community edition.": "您正在运行社区版。",
++        "{{freeKeysLink}} are available to individuals and small orgs under US $1 million total annual funding. For larger orgs, see {{pricingLink}}.": "{{freeKeysLink}}适用于年总资金低于 100 万美元的个人和小型组织。较大的组织请参阅 {{pricingLink}}。",
++        "Community Grist": "社区版",
++        "Continue with Community edition": "使用社区版继续",
++        "Continue with full edition": "使用完整版继续",
++        "Downgrade to Community edition": "降级到社区版",
++        "Downgrading to the Community edition restarts the server, which may be briefly unavailable.": "降级到社区版会重启服务器，期间可能短暂不可用。",
++        "For automations, MCP server, AI assistant, OIDC support, email notifications, admin controls, audit logging and more, switch to the full Grist edition.": "如需自动化、MCP 服务器、AI 助手、OIDC 支持、邮件通知、管理控制、审计日志等功能，请切换到完整版。",
++        "Full Grist features such as email notifications, automations, MCP server, and OIDC and SAML support will be disabled after restart. You may always upgrade to full Grist again.": "完整版功能（如邮件通知、自动化、MCP 服务器以及 OIDC 和 SAML 支持）将在重启后禁用。您可以随时再次升级到完整版。",
++        "Grist will switch to the Community edition after restarting, disabling full Grist features. You will not lose your data or need to reinstall Grist.": "重启后将切换到社区版，完整版功能将被禁用。您不会丢失数据，也无需重新安装。",
++        "Switch to Community edition": "切换到社区版",
++        "Switch to full Grist": "切换到完整版",
++        "Switching Grist edition...": "正在切换版本…",
++        "Switching to full Grist downloads the required extensions. This may take a few minutes, during which the server will be unavailable.": "切换到完整版会下载所需的扩展。这可能需要几分钟，期间服务器将不可用。",
++        "Switching to full Grist restarts the server, which may be briefly unavailable.": "切换到完整版会重启服务器，期间可能短暂不可用。",
++        "Upgrade to full Grist": "升级到完整版",
++        "You may downgrade at any time to the Community edition. You will not lose your data or need to reinstall Grist.": "您可以随时降级到社区版。您不会丢失数据，也无需重新安装。",
++        "Your server will restart automatically once finished.": "完成后您的服务器将自动重启。",
++        "{{freeKeysLink}} are available to individuals and orgs under US $1M total annual funding. For larger orgs see {{pricingLink}}. Start your 30-day free trial today.": "{{freeKeysLink}}适用于年总资金低于 100 万美元的个人和组织。较大的组织请参阅 {{pricingLink}}。立即开始 30 天免费试用。",
++        "The Community edition is set via environment variable.": "社区版通过环境变量设置。"
++    },
++    "CalendarConfigModal": {
++        "Add calendar": "添加日历",
++        "Create new column": "新建列",
++        "Date + time": "日期 + 时间",
++        "Date only": "仅日期",
++        "Dates": "日期",
++        "End": "结束",
++        "End (optional)": "结束（可选）",
++        "None": "无",
++        "Pick the columns that hold your event dates and titles, or create new ones.": "选择存放事件日期和标题的列，或新建列。",
++        "Select a column": "选择一列",
++        "Set up calendar": "设置日历",
++        "Start": "开始",
++        "Start and end must be the same date type.": "开始和结束必须是相同的日期类型。",
++        "This summary table has no date column. Add a formula column such as MIN($group.Date) first.": "此汇总表没有日期列。请先添加一个公式列，例如 MIN($group.Date)。",
++        "This summary table has no text column. Events will show without labels.": "此汇总表没有文本列。事件将不显示标签。",
++        "Title": "标题",
++        "Title (optional)": "标题（可选）"
++    },
++    "CalendarView": {
++        "Day": "日",
++        "Month": "月",
++        "New Event": "新建事件",
++        "Today": "今天",
++        "Week": "周"
++    },
++    "CalendarWrapper": {
++        "+{{count}} more_one": "还有 +{{count}} 项",
++        "+{{count}} more_other": "还有 +{{count}} 项",
++        "End Date": "结束日期",
++        "Groups events by category. Each choice uses its own color and style.": "按类别对事件分组。每个选项使用自己的颜色和样式。",
++        "Is All Day": "是否全天",
++        "Start Date": "开始日期",
++        "The label shown on the event.": "显示在事件上的标签。",
++        "Title": "标题",
++        "Type": "类型",
++        "When the event ends. If empty, the event lasts as long as its start.": "事件结束的时间。若为空，事件时长与开始时间相同。",
++        "When the event starts.": "事件开始的时间。",
++        "Whether the event lasts all day.": "事件是否持续全天。"
++    },
++    "NewRecordButton": {
++        "New card": "新建卡片",
++        "New record": "新建记录"
++    },
++    "RegionFocusSwitcher": {
++        "Trying to access the creator panel? Use {{key}}.": "想打开创建器面板？请使用 {{key}}。"
++    },
++    "duplicateWidget": {
++        "Duplicate widget": "复制组件",
++        "Duplicate widgets": "复制组件",
++        "Active": "启用",
++        "Create new page": "新建页面"
++    },
++    "AttachmentsWidget": {
++        "Uploading, please wait…": "上传中，请稍候…",
++        "Image": "图片"
++    },
++    "AttachmentsEditor": {
++        "Add": "添加",
++        "Delete": "删除",
++        "Download": "下载",
++        "Drop files here to attach": "将文件拖放到此处添加附件",
++        "Drop files here to attach.": "将文件拖放到此处添加附件。",
++        "No attachments": "无附件",
++        "Preview not available.": "预览不可用。",
++        "{{index}} of {{total}}": "第 {{index}} 项，共 {{total}} 项",
++        "Uploading…": "上传中…"
++    },
++    "RowHeightConfig": {
++        "Expand all rows to this height": "将所有行展开到此高度",
++        "Max height": "最大高度",
++        "Max row height": "最大行高",
++        "Change": "更改"
++    },
++    "TreeViewComponent": {
++        "Collapse": "折叠",
++        "Expand": "展开"
++    },
++    "ActiveUserList": {
++        "active user": "活跃用户",
++        "active user list": "活跃用户列表",
++        "open full active user list": "打开完整活跃用户列表"
++    },
++    "AdminChecks": {
++        "Grist allows for very powerful formulas, using Python. We recommend setting the environment variable GRIST_SANDBOX_FLAVOR to gvisor if your hardware supports it (most will), to run formulas in each document within a sandbox isolated from other documents and isolated from the network.": "本软件允许使用功能非常强大的 Python 公式。我们建议在硬件支持时（大多数都支持）将环境变量 GRIST_SANDBOX_FLAVOR 设置为 gvisor，让每个文档中的公式在与其他文档隔离、与网络隔离的沙箱中运行。",
++        "Grist has a small built-in health check often used when running it as a container.": "本软件内置了一个小型健康检查，常在以容器方式运行时使用。",
++        "Requests arriving to Grist should have an accurate Host header. This is essential when GRIST_SERVE_SAME_ORIGIN is set.": "到达本软件的请求应带有准确的 Host 头。设置 GRIST_SERVE_SAME_ORIGIN 时这一点尤为重要。",
++        "This boot page should not be too easy to access. Either turn it off when configuration is ok (by unsetting GRIST_BOOT_KEY) or make GRIST_BOOT_KEY long and cryptographically secure.": "此启动页面不应过于容易访问。配置完成后请关闭它（取消设置 GRIST_BOOT_KEY），或将 GRIST_BOOT_KEY 设置得足够长且加密安全。",
++        "Websocket connections need HTTP 1.1 and the ability to pass a few extra headers in order to work. Sometimes a reverse proxy can interfere with these requirements.": "Websocket 连接需要 HTTP 1.1 并能传递几个额外的头才能工作。反向代理有时会干扰这些要求。",
++        "It is good practice not to run Grist as the root user.": "不要以 root 用户运行本软件是良好的实践。",
++        "The main page of Grist should be available.": "本软件的主页应可正常访问。",
++        "APP_HOME_URL is the base URL where users and integrations reach this Grist server. Auth callbacks, API links, and email notifications all depend on this being correct.": "APP_HOME_URL 是用户和集成访问本机服务的基础 URL。身份验证回调、API 链接和邮件通知都依赖于它的正确性。",
++        "If running in a container without external storage or with default database, ": {
++            "persist should be a mounted volume. Otherwise Grist documents and metadata will be lost when the container stops.": "如果在没有外部存储或使用默认数据库的容器中运行，/persist 应是一个挂载卷。否则容器停止时文档和元数据将会丢失。"
++        },
++        "If running in a container without external storage or with default database, /persist should be a mounted volume. Otherwise Grist documents and metadata will be lost when the container stops.": "如果在没有外部存储或使用默认数据库的容器中运行，/persist 应是一个挂载卷。否则容器停止时文档和元数据将会丢失。"
++    },
++    "ChoiceListEntry": {
++        "+{{count}} more_one": "还有 +{{count}} 项",
++        "+{{count}} more_other": "还有 +{{count}} 项",
++        "Edit": "编辑",
++        "No choices configured": "尚未配置选项",
++        "Reset": "重置",
++        "Cancel": "取消",
++        "Save": "保存"
++    },
++    "FormulaTransform": {
++        "Apply": "应用",
++        "Cancel": "取消",
++        "Preview": "预览"
++    },
++    "ProposedChangesPage": {
++        "Proposed changes": "建议的更改",
++        "Replace original": "替换原文",
++        "This is a list of changes relative to the original document.": "这是相对于原始文档的更改列表。",
++        "Accept": "接受",
++        "Accepted {{at}}.": "已于 {{at}} 接受。",
++        "Dismiss": "忽略",
++        "Dismissed {{at}}.": "已于 {{at}} 忽略。",
++        "Learn more": "了解更多",
++        "No changes found to suggest. Please make some edits.": "没有可建议的更改。请先做一些编辑。",
++        "Retract suggestion": "撤回建议",
++        "Retracted {{at}}.": "已于 {{at}} 撤回。",
++        "Suggest change": "建议更改",
++        "Suggest changes": "建议更改",
++        "Suggestion made {{at}}.": "建议于 {{at}} 提出。",
++        "Suggestions": "建议",
++        "The original document isn't asking for proposed changes.": "原始文档未征求建议的更改。",
++        "There are fresh changes that haven't been added to the suggestion yet.": "有新的更改尚未加入建议中。",
++        "This is a list of changes relative to the {{originalDocument}}.": "这是相对于 {{originalDocument}} 的更改列表。",
++        "Update suggestion": "更新建议",
++        "Work on a copy": "在副本上工作",
++        "Your suggestions": "您的建议",
++        "experiment": "实验",
++        "original document": "原始文档",
++        "Undo dismissal": "撤销忽略",
++        "Could not apply this suggestion: {{detail}}": "无法应用此建议：{{detail}}"
++    },
++    "GridViewMenusDateHelpers": {
++        "12-hour format": "12 小时制",
++        "24-hour format": "24 小时制",
++        "AM": {
++            "PM": "上午/下午"
++        },
++        "Calendar": "日历",
++        "Date helpers…": "日期助手…",
++        "Day": "日",
++        "Day of month": "日（几号）",
++        "Day of week": "星期",
++        "Day of week (abbrev)": "星期（缩写）",
++        "Day of week (full)": "星期（全称）",
++        "Day of week (numeric)": "星期（数字）",
++        "Days since": "距今天数（自）",
++        "Days until": "距今天数（至）",
++        "Default": "默认",
++        "End of": "结束于",
++        "Full date": "完整日期",
++        "Full name with year": "全称带年份",
++        "Hour": "小时",
++        "Intervals": "间隔",
++        "Is weekend?": "是否周末？",
++        "Minute": "分钟",
++        "Month": "月",
++        "Months since": "距今月数（自）",
++        "Months until": "距今月数（至）",
++        "Name only": "仅名称",
++        "Number only": "仅数字",
++        "Quarter": "季度",
++        "Quick Picks": "快捷选择",
++        "Relative": "相对",
++        "Short with year": "简短带年份",
++        "Sortable": "可排序",
++        "Start of": "开始于",
++        "Time": "时间",
++        "Time bucket": "时间分段",
++        "Week": "周",
++        "Week of year": "年内第几周",
++        "Year": "年",
++        "Years since": "距今年数（自）",
++        "Years until": "距今年数（至）",
++        "AM/PM": "上午/下午"
++    },
++    "selectBy": {
++        "Select widget": "选择组件"
++    },
++    "CoreNewDocMethods": {
++        "Untitled document": "无标题文档"
++    },
++    "AuthenticationSection": {
++        "Active": "启用",
++        "Active method is controlled by an environment variable. Unset variable to change active method.": "当前生效方式由环境变量控制。取消该变量后才能更改生效方式。",
++        "Active on restart": "重启后生效",
++        "Are you sure you want to set **{{name}}** as the active authentication method?": "确定要将 **{{name}}** 设为当前生效的身份验证方式吗？",
++        "Close": "关闭",
++        "Configure": "配置",
++        "Configured": "已配置",
++        "Confirm": "确认",
++        "Disabled on restart": "重启后禁用",
++        "Error": "错误",
++        "Error details": "错误详情",
++        "Instructions": "说明",
++        "No authentication method is active.": "没有生效的身份验证方式。",
++        "Set as active method": "设为生效方式",
++        "Set as active method?": "设为生效方式？",
++        "The new method will go into effect after you restart Grist.": "新方式将在您重启本软件后生效。",
++        "**Forwarded headers** allows your Grist server to trust authentication performed by an external proxy (e.g. Traefik ForwardAuth).": "**转发头**允许本机服务信任外部代理（如 Traefik ForwardAuth）执行的身份验证。",
++        "**Grist Connect** is a login solution built and maintained by Grist Labs that integrates seamlessly with your Grist server.": "**Connect** 是官方构建和维护的登录解决方案，可与本机服务无缝集成。",
++        "**OIDC** allows users on your Grist server to sign in using an external identity provider that supports the OpenID Connect standard.": "**OIDC** 允许本机服务的用户使用支持 OpenID Connect 标准的外部身份提供商登录。",
++        "**SAML** allows users on your Grist server to sign in using an external identity provider that supports the SAML 2.0 standard.": "**SAML** 允许本机服务的用户使用支持 SAML 2.0 标准的外部身份提供商登录。",
++        "Change admin user": "更改管理员用户",
++        "If Grist is accessible on your network, or is available to multiple people, configure one of the authentication methods below.": "如果本软件可在您的网络上访问，或供多人使用，请配置下面的身份验证方式之一。",
++        "No authentication: unrestricted sign-in as demo user": "无身份验证：以演示用户身份无限制登录",
++        "Prepare changes": "准备更改",
++        "Restart required. Authentication change may affect your access": "需要重启。身份验证更改可能影响您的访问",
++        "Revert change of admin user": "撤销管理员用户更改",
++        "See \"Restart Grist\" section on top of this page to restart.": "请参阅本页顶部的「重启」部分进行重启。",
++        "To set up **Grist Connect**, follow the instructions in [the Grist support article for Grist Connect](https:": {
++            "": {
++                "support.getgrist.com": {
++                    "install": {
++                        "grist-connect": {
++                            ").": "要设置 **Connect**，请按照 [Connect 支持文章](https://support.getgrist.com/install/grist-connect/)中的说明操作。"
++                        }
++                    }
++                }
++            }
++        },
++        "To set up **OIDC**, follow the instructions in [the Grist support article for OIDC](https:": {
++            "": {
++                "support.getgrist.com": {
++                    "install": {
++                        "oidc).": "要设置 **OIDC**，请按照 [OIDC 支持文章](https://support.getgrist.com/install/oidc)中的说明操作。"
++                    }
++                }
++            }
++        },
++        "To set up **SAML**, follow the instructions in [the Grist support article for SAML](https:": {
++            "": {
++                "support.getgrist.com": {
++                    "install": {
++                        "saml": {
++                            ").": "要设置 **SAML**，请按照 [SAML 支持文章](https://support.getgrist.com/install/saml/)中的说明操作。"
++                        }
++                    }
++                }
++            }
++        },
++        "To set up **forwarded headers**, follow the instructions in [the Grist support article for forwarded headers](https:": {
++            "": {
++                "support.getgrist.com": {
++                    "install": {
++                        "forwarded-headers": {
++                            ").": "要设置**转发头**，请按照[转发头支持文章](https://support.getgrist.com/install/forwarded-headers/)中的说明操作。"
++                        }
++                    }
++                }
++            }
++        },
++        "When a user accesses Grist, the proxy handles authentication and forwards verified user information through HTTP headers. Grist uses these headers to identify the user.": "当用户访问本软件时，代理处理身份验证，并通过 HTTP 头转发已验证的用户信息。本软件使用这些头来识别用户。",
++        "When signing in, users will be redirected to a Grist Connect login page where they can authenticate using various identity providers. After authentication, they'll be redirected back to your Grist server and signed in.": "登录时，用户将被重定向到 Connect 登录页面，在那里他们可以使用各种身份提供商进行身份验证。验证后，他们将被重定向回本机服务并完成登录。",
++        "When signing in, users will be redirected to your chosen identity provider's login page to authenticate. After successful authentication, they'll be redirected back to your Grist server and signed in as the user verified by the provider.": "登录时，用户将被重定向到您所选身份提供商的登录页面进行验证。验证成功后，他们将被重定向回本机服务，并以提供商验证的用户身份登录。",
++        "You are signed in as {{email}}. After restart, the new administrative user will be {{newEmail}}.": "您当前以 {{email}} 登录。重启后，新的管理员用户将是 {{newEmail}}。",
++        "You are signed in as {{email}}. You may lose access to this server if you cannot sign in as this user after switching the authentication system.": "您当前以 {{email}} 登录。如果切换身份验证系统后无法以此用户登录，您可能会失去对此服务器的访问权限。",
++        "If Grist is accessible on your network, or is available to multiple people, configure one of the authentication methods below and remove your boot key from Security Settings → Boot key.": "如果本软件可在您的网络上访问，或供多人使用，请配置下面的身份验证方式之一，并从「安全设置 → 启动密钥」中删除您的启动密钥。",
++        "No authentication: using boot key as fallback method": "无身份验证：使用启动密钥作为后备方式",
++        "Anyone who can reach this server can access all data without signing in. Configure one of the authentication methods below.": "任何能访问此服务器的人都可以不登录而访问所有数据。请配置下面的身份验证方式之一。",
++        "Are you sure you want to deactivate **{{name}}**?": "确定要停用 **{{name}}** 吗？",
++        "Authentication has been configured and will become active when Grist is restarted.": "身份验证已配置，将在本软件重启后生效。",
++        "Authentication is misconfigured or unreachable. Users may not be able to sign in.": "身份验证配置错误或无法访问。用户可能无法登录。",
++        "Available methods": "可用方式",
++        "Change installation admin": "更改安装管理员",
++        "Deactivate": "停用",
++        "Deactivate authentication?": "停用身份验证？",
++        "For enterprise identity providers (Okta, OneLogin, etc.).": "适用于企业身份提供商（Okta、OneLogin 等）。",
++        "For reverse proxy setups (Traefik, Authelia, etc.).": "适用于反向代理设置（Traefik、Authelia 等）。",
++        "I understand this server has no authentication": "我了解此服务器没有身份验证",
++        "Installation admin: ": "安装管理员：",
++        "Managed login solution by Grist Labs (deprecated).": "官方提供的托管登录解决方案（已弃用）。",
++        "No authentication": "无身份验证",
++        "No authentication: using boot key": "无身份验证：使用启动密钥",
++        "Not recommended": "不推荐",
++        "Other authentication methods": "其他身份验证方式",
++        "Reconfigure": "重新配置",
++        "The change will take effect after you restart Grist.": "更改将在您重启本软件后生效。",
++        "This login mechanism is deprecated.": "此登录机制已弃用。",
++        "To set up **Grist Connect**, follow the instructions in [the Grist support article for Grist Connect]({{url}}).": "要设置 **Connect**，请按照 [Connect 支持文章]({{url}})中的说明操作。",
++        "To set up **OIDC**, follow the instructions in [the Grist support article for OIDC]({{url}}).": "要设置 **OIDC**，请按照 [OIDC 支持文章]({{url}})中的说明操作。",
++        "To set up **SAML**, follow the instructions in [the Grist support article for SAML]({{url}}).": "要设置 **SAML**，请按照 [SAML 支持文章]({{url}})中的说明操作。",
++        "To set up **forwarded headers**, follow the instructions in [the Grist support article for forwarded headers]({{url}}).": "要设置**转发头**，请按照[转发头支持文章]({{url}})中的说明操作。",
++        "Works with most identity providers (Google, Azure AD, Keycloak, etc.).": "适用于大多数身份提供商（Google、Azure AD、Keycloak 等）。",
++        "Your configuration will be preserved. You can reactivate it later without reconfiguring.": "您的配置将被保留。以后可以重新激活，无需重新配置。",
++        "Your server is configured to authenticate users via OpenID Connect. Users sign in through your identity provider.": "您的服务器已配置为通过 OpenID Connect 验证用户。用户通过您的身份提供商登录。",
++        "Your server is configured to authenticate users via SAML 2.0. Users sign in through your enterprise identity provider.": "您的服务器已配置为通过 SAML 2.0 验证用户。用户通过您的企业身份提供商登录。",
++        "Your server is using a boot key as a fallback login method. Configure one of the authentication methods below.": "您的服务器正在使用启动密钥作为后备登录方式。请配置下面的身份验证方式之一。",
++        "Your server trusts authentication from a reverse proxy. Make sure only your proxy can reach the Grist backend.": "您的服务器信任来自反向代理的身份验证。请确保只有您的代理能访问后端服务。",
++        "Authentication": "身份验证",
++        "Choose how users sign in to Grist.": "选择用户登录本软件的方式。",
++        "New admin email": "新管理员邮箱",
++        "Reassign login to admin": "将登录重新分配给管理员",
++        "The change will be saved when you apply pending changes, and will go into effect after you restart Grist.": "更改将在您应用待处理更改时保存，并在您重启本软件后生效。",
++        "The change will be saved when you apply pending changes, and will take effect after you restart Grist.": "更改将在您应用待处理更改时保存，并在您重启本软件后生效。",
++        "configuration updated": "配置已更新",
++        "disabled": "已禁用",
++        "Anyone who can reach this server can access all data without signing in. You can configure authentication later from the admin panel.": "任何能访问此服务器的人都可以不登录而访问所有数据。您可以稍后从管理面板配置身份验证。",
++        "Choose how people sign in. You can change this anytime after setup.": "选择人们的登录方式。设置后可随时更改。",
++        "Continue without authentication": "不使用身份验证继续",
++        "Or connect your own identity provider": "或连接您自己的身份提供商",
++        "Skip authentication setup?": "跳过身份验证设置？",
++        "Activate": "激活",
++        "Activate: {{name}}": "激活：{{name}}",
++        "Address this.": "处理此问题。",
++        "Anyone can access all data without signing in. Only suitable for private networks and temporary setups.": "任何人都可以不登录而访问所有数据。仅适用于私有网络和临时设置。",
++        "Anyone who can reach this server can access all data without signing in. Choose a sign-in method below.": "任何能访问此服务器的人都可以不登录而访问所有数据。请在下方选择登录方式。",
++        "Hide installation ID": "隐藏安装 ID",
++        "I have a key": "我有密钥",
++        "I understand this server will run with no authentication": "我了解此服务器将在无身份验证的情况下运行",
++        "Meanwhile, finish setting up": "同时，完成设置",
++        "Missing activation key": "缺少激活密钥",
++        "Only your reverse proxy should be able to reach the Grist backend directly, or users could bypass sign-in.": "只有您的反向代理应能直接访问后端服务，否则用户可能绕过登录。",
++        "Other methods": "其他方式",
++        "Pick a supported sign-in method that works today: Sign in with getgrist.com (simple and recommended), Forwarded headers (for reverse proxy setups), or continue without authentication for now.": "请选择一种当前可用的受支持登录方式：使用 getgrist.com 登录（简单且推荐）、转发头（适用于反向代理设置），或暂时不使用身份验证继续。",
++        "Request activation key": "申请激活密钥",
++        "Requires activation key": "需要激活密钥",
++        "Revert": "撤销",
++        "Show installation ID": "显示安装 ID",
++        "Single sign-on with **OIDC** or **SAML** is officially supported in the full Grist edition, and requires an activation key — see [pricing]({{pricingLink}}). Individuals and small organizations may request a [free Grist activation key]({{faqLink}}).": "**OIDC** 或 **SAML** 单点登录在完整版中正式支持，需要激活密钥——参见[定价]({{pricingLink}})。个人和小型组织可以申请[免费激活密钥]({{faqLink}})。",
++        "Start your key request": "开始申请密钥",
++        "Switch to: {{name}}": "切换到：{{name}}",
++        "Was: {{name}}": "原为：{{name}}",
++        "When your key arrives, enter it in the **Edition** section, then switch to **{{name}}** here.": "密钥到达后，在**版本**部分输入它，然后在此处切换到 **{{name}}**。",
++        "You will receive an email response, typically within 5 business days. Your key will be tied to this installation.": "您将收到一封回复邮件，通常在 5 个工作日内。您的密钥将与此安装绑定。",
++        "{{name}} is active but is outside the supported set without a Full Grist activation key. ": "{{name}} 已激活，但在没有完整版激活密钥的情况下不在受支持集合内。",
++        "{{name}} requires an activation key": "{{name}} 需要激活密钥"
++    },
++    "DetailView": {
++        "This row is unavailable or does not exist": "此行不可用或不存在"
++    },
++    "GetGristComProvider": {
++        "**Sign in with getgrist.com** allows users on your Grist server to sign in using their account on getgrist.com, the cloud version of Grist managed by Grist Labs.": "**使用 getgrist.com 登录**允许本机服务的用户使用他们在 getgrist.com（官方托管的云版本）上的帐户登录。",
++        "Cancel": "取消",
++        "Configure": "配置",
++        "Configure Sign in with getgrist.com": "配置使用 getgrist.com 登录",
++        "Home URL is not set; cannot configure Sign in with getgrist.com": "未设置主页 URL；无法配置使用 getgrist.com 登录",
++        "Instructions": "说明",
++        "Learn more about Sign in with getgrist.com": "了解更多关于使用 getgrist.com 登录的信息",
++        "Paste configuration key here": "在此粘贴配置密钥",
++        "Register your Grist server": "注册您的本机服务",
++        "Sign in with getgrist.com": "使用 getgrist.com 登录",
++        "To set up {{provider}}, you need to register your Grist server on getgrist.com and paste the configuration key you receive below.": "要设置 {{provider}}，您需要在 getgrist.com 上注册本机服务，并将收到的配置密钥粘贴到下方。",
++        "When signing in, users will be redirected to the getgrist.com login page to log in or register. After authenticating on getgrist.com, they'll be redirected back to your Grist server and signed in as the user they authenticated as.": "登录时，用户将被重定向到 getgrist.com 登录页面进行登录或注册。在 getgrist.com 上验证后，他们将被重定向回本机服务，并以其验证身份登录。",
++        "Managed authentication by Grist Labs.": "由官方提供的托管身份验证。",
++        "Your server uses getgrist.com authentication. Users sign in with their getgrist.com account.": "您的服务器使用 getgrist.com 身份验证。用户使用其 getgrist.com 帐户登录。",
++        "Error configuring provider with the provided key: {{reason}}": "使用提供的密钥配置提供商时出错：{{reason}}",
++        "Ideal for testing and prototyping. Sign in with a getgrist.com account, with no identity provider to configure.": "适合测试和原型制作。使用 getgrist.com 帐户登录，无需配置身份提供商。",
++        "Recommended": "推荐",
++        "Use getgrist.com sign-in": "使用 getgrist.com 登录",
++        "You can switch to OIDC, SAML, or another method at any time.": "您可以随时切换到 OIDC、SAML 或其他方式。",
++        "Users sign in with a getgrist.com account. Simplest to configure. Also ideal for testing and prototyping.": "用户使用 getgrist.com 帐户登录。配置最简单。也适合测试和原型制作。"
++    },
++    "AirtableImporter": {
++        "Creating a new Grist document...": "正在创建新文档…",
++        "Preparing to import base from Airtable...": "正在准备从 Airtable 导入基地…",
++        "Setting up tables...": "正在设置表…"
++    },
++    "ChangeAdminModal": {
++        "Enter new admin email": "输入新管理员邮箱",
++        "Make the new email the installation admin. Orgs, workspaces, and documents will remain owned by **{{email}}**. These changes will take effect after you restart this Grist server.": "将新邮箱设为安装管理员。组织、工作区和文档仍归 **{{email}}** 所有。这些更改将在您重启本机服务后生效。",
++        "New admin": "新管理员",
++        "Replace **{{email}}** with the new email throughout. The new email will become the installation admin, as well as the owner of all materials previously owned by **{{email}}**.": "在所有位置将 **{{email}}** 替换为新邮箱。新邮箱将成为安装管理员，以及先前归 **{{email}}** 所有的全部资料的所有者。",
++        "An account with {{email}} already exists.": "使用 {{email}} 的帐户已存在。"
++    },
++    "startDocAirtableImport": {
++        "Import from Airtable": "从 Airtable 导入"
++    },
++    "startHomeAirtableImport": {
++        "Import from Airtable": "从 Airtable 导入",
++        "The current workspace can't be imported to.": "无法导入到当前工作区。"
++    },
++    "NotifyModel": {
++        "Still working...": "仍在处理中…"
++    },
++    "TriggersPageUpsell": {
++        "Upgrade": "升级",
++        "Automate workflows from within Grist": "在本软件内自动化工作流",
++        "Automations Screenshot": "自动化截图",
++        "Learn more.": "了解更多。",
++        "Trigger automations based on data changes, and design actions such as custom email notifications and webhook integrations.": "基于数据变化触发自动化，并设计自定义邮件通知和 webhook 集成等动作。",
++        "Try for free": "免费试用",
++        "Try full Grist": "试用完整版"
++    },
++    "AutomationsPageEntry": {
++        "Automations": "自动化",
++        "New": "新建"
++    },
++    "BootKeyStatus": {
++        "Every new Grist installation includes a random boot key: a secret whose value is only obtainable by an installation operator.": "每个新安装都包含一个随机启动密钥：只有安装操作者才能获得其值的秘密。",
++        "Make sure you have configured an authentication system that lets you sign in as an admin before removing the boot key.": "在删除启动密钥之前，请确保您已配置好能让您以管理员身份登录的身份验证系统。",
++        "Remove boot key": "删除启动密钥",
++        "Remove boot key?": "删除启动密钥？",
++        "The boot key should only be used as a temporary means of authentication until a more secure and robust authentication method is configured via Security Settings → Authentication. We recommend removing the boot key once you've finished setting up Grist.": "启动密钥仅应作为临时身份验证手段，直到通过「安全设置 → 身份验证」配置了更安全、更可靠的验证方式。我们建议您在完成本软件设置后删除启动密钥。",
++        "This setting is currently being managed by an environment variable (`GRIST_BOOT_KEY`).": "此设置当前由环境变量 (`GRIST_BOOT_KEY`) 管理。",
++        "Unset the environment variable to manage this setting via the Admin Panel.": "取消该环境变量后，即可通过管理面板管理此设置。",
++        "You will no longer be able to authenticate as the install admin on the `": {
++            "boot-key` page.": "您将无法再在 `/boot-key` 页面以安装管理员身份进行验证。"
++        },
++        "You will no longer be able to authenticate as the install admin on the `/boot-key` page.": "您将无法再在 `/boot-key` 页面以安装管理员身份进行验证。"
++    },
++    "BootPage": {
++        "Administrator email": "管理员邮箱",
++        "After restarting, Grist will be available without this sign-in step.": "重启后，本软件将无需此登录步骤即可使用。",
++        "After restarting, return to this page and enter your chosen key.": "重启后，返回此页面并输入您选择的密钥。",
++        "Boot key": "启动密钥",
++        "Can't find your boot key? You can {{setBootKeyButton}} or {{disableCheckButton}}.": "找不到您的启动密钥？您可以{{setBootKeyButton}}或{{disableCheckButton}}。",
++        "Check key": "检查密钥",
++        "Checking key": "正在检查密钥",
++        "Confirm or change the administrator email address.": "确认或更改管理员邮箱地址。",
++        "Continue": "继续",
++        "Copied!": "已复制！",
++        "Copy": "复制",
++        "Enter boot key": "输入启动密钥",
++        "For Docker, add \\`-e GRIST_BOOT_KEY={{bootKey}}\\` to your run command. For other setups, set it in your environment or configuration file.": "对于 Docker，将 \\`-e GRIST_BOOT_KEY={{bootKey}}\\` 添加到运行命令中。对于其他设置，在您的环境或配置文件中设置它。",
++        "For Docker, add \\`-e GRIST_IN_SERVICE=true\\` to your run command. For other setups, set it in your environment or configuration file.": "对于 Docker，将 \\`-e GRIST_IN_SERVICE=true\\` 添加到运行命令中。对于其他设置，在您的环境或配置文件中设置它。",
++        "Here's a random key you can use:": "这是一个您可以使用的随机密钥：",
++        "If you cannot access server logs or cannot find your boot key, you can set it yourself. Add the environment variable \\`GRIST_BOOT_KEY\\` with a secret value to your Grist configuration, then restart Grist.": "如果您无法访问服务器日志或找不到启动密钥，可以自己设置。将环境变量 \\`GRIST_BOOT_KEY\\` 及一个秘密值添加到配置中，然后重启本软件。",
++        "Look for this banner near the top of Grist's startup output — check your terminal, container logs, or hosting panel: {{exampleBootKeyBanner}}": "在本软件启动输出的顶部附近查找此横幅——检查您的终端、容器日志或托管面板：{{exampleBootKeyBanner}}",
++        "Paste boot key here": "在此粘贴启动密钥",
++        "Set \\`GRIST_IN_SERVICE=true\\` in your Grist configuration, then restart. Grist will start without requiring a boot key.": "在配置中设置 \\`GRIST_IN_SERVICE=true\\`，然后重启。本软件将无需启动密钥即可启动。",
++        "Set your boot key": "设置您的启动密钥",
++        "Skipping it is fine on a private, trusted network where only authorized people can connect.": "在只有授权人员可以连接的私有可信网络上，跳过此步骤是可以的。",
++        "The boot key proves you have access to the server running Grist — it keeps out anyone who can reach this page but isn't the administrator.": "启动密钥证明您有权访问运行本软件的服务器——它将能访问此页面但不是管理员的人拒之门外。",
++        "This will be your admin account for managing Grist.": "这将是您用于管理本软件的管理员帐户。",
++        "Turn off this check": "关闭此检查",
++        "Valid boot key": "有效的启动密钥",
++        "Verify that you have access to this server to continue.": "验证您有权访问此服务器以继续。",
++        "Welcome to Grist": "欢迎使用数据表格工作台",
++        "Why does this check exist?": "为什么有此检查？",
++        "disable this check": "禁用此检查",
++        "set your own": "设置您自己的"
++    },
++    "QuickSetup": {
++        "Apply & restart": "应用并重启",
++        "Authentication": "身份验证",
++        "Backups": "备份",
++        "Configure Grist for your environment.": "为您的环境配置本软件。",
++        "Quick setup": "快速设置",
++        "Sandboxing": "沙箱",
++        "Server": "服务器",
++        "Continue": "继续",
++        "Set up later": "稍后设置"
++    },
++    "ServiceStatus": {
++        "Enter maintenance mode": "进入维护模式",
++        "Enter maintenance mode?": "进入维护模式？",
++        "Non-admin users will be blocked until service is restored.": "非管理员用户将被阻止，直到服务恢复。",
++        "Non-admin users will no longer be blocked.": "非管理员用户将不再被阻止。",
++        "Restore service": "恢复服务",
++        "Restore service?": "恢复服务？",
++        "This setting is currently being managed by an environment variable (`GRIST_IN_SERVICE`).": "此设置当前由环境变量 (`GRIST_IN_SERVICE`) 管理。",
++        "Unset the environment variable to manage this setting via the Admin Panel.": "取消该环境变量后，即可通过管理面板管理此设置。"
++    },
++    "TeamSettingsPage": {
++        "Domain is already taken.": "域名已被占用。",
++        "Invalid domain.": "域名无效。"
++    },
++    "BackupsSection": {
++        "AWS S3 via native AWS SDK. Supports IAM roles and AWS-native auth.": "通过原生 AWS SDK 的 AWS S3。支持 IAM 角色和 AWS 原生身份验证。",
++        "Any S3-compatible store with bucket versioning, such as RustFS, or AWS S3 itself.": "任何启用了存储桶版本控制的 S3 兼容存储，如 RustFS 或 AWS S3 本身。",
++        "Active": "启用",
++        "Available in full edition": "完整版提供",
++        "Azure Blob Storage": "Azure Blob 存储",
++        "Backups": "备份",
++        "Documents stored on local disk only.": "文档仅存储在本地磁盘上。",
++        "Learn more.": "了解更多。",
++        "Loading backup providers...": "正在加载备份提供商…",
++        "Microsoft Azure Blob Storage via native Azure SDK.": "通过原生 Azure SDK 的 Microsoft Azure Blob 存储。",
++        "No external storage": "无外部存储",
++        "Off": "关",
++        "S3 (AWS client)": "S3（AWS 客户端）",
++        "S3-compatible": "S3 兼容",
++        "Set these environment variables and restart Grist to enable Azure storage:": "设置这些环境变量并重启本软件以启用 Azure 存储：",
++        "Set these environment variables and restart Grist to enable S3-compatible storage:": "设置这些环境变量并重启本软件以启用 S3 兼容存储：",
++        "Set these environment variables and restart Grist to enable S3 storage:": "设置这些环境变量并重启本软件以启用 S3 存储：",
++        "Store document backups on an external service like S3 or Azure.           This protects against data loss if the server's disk fails.": "将文档备份存储在 S3 或 Azure 等外部服务上。这可以防止服务器磁盘故障时数据丢失。",
++        "Local filesystem (test only)": "本地文件系统（仅测试）",
++        "Stores document snapshots on the local filesystem. For tests only, not production.": "将文档快照存储在本地文件系统上。仅用于测试，不用于生产。",
++        "Action needed": "需要操作",
++        "To preserve it, mount a volume at ": {
++            "persist.": "要保留它，请在 /persist 挂载一个卷。"
++        },
++        "Your data may not survive a container restart.": "您的数据可能无法在容器重启后保留。",
++        "Store document backups on an external service like S3 or Azure. This protects against data loss if the server's disk fails.": "将文档备份存储在 S3 或 Azure 等外部服务上。这可以防止服务器磁盘故障时数据丢失。",
++        "To preserve it, mount a volume at /persist.": "要保留它，请在 /persist 挂载一个卷。",
++        "Back up documents externally": "在外部备份文档",
++        "Storage": "存储",
++        "checking": "检查中",
++        "unknown": "未知",
++        "Check storage to continue": "检查存储以继续",
++        "Grist can't check this for itself.": "本软件无法自行检查这一点。",
++        "Grist is storing data in memory. Move it to a disk or volume.": "本软件正在将数据存储在内存中。请将其移动到磁盘或卷上。",
++        "I will check later": "我稍后检查",
++        "Is your data on persistent storage?": "您的数据在持久存储上吗？",
++        "Keep {{paths}} on a mounted volume so your data survives.": "将 {{paths}} 放在挂载的卷上，以便您的数据得以保留。",
++        "Mount a volume at /persist to keep your data.": "在 /persist 挂载一个卷以保留您的数据。",
++        "My storage is persistent": "我的存储是持久的",
++        "Persistent storage confirmed": "持久存储已确认",
++        "You'll check storage later": "您将稍后检查存储",
++        "Your data may be lost.": "您的数据可能会丢失。",
++        "at risk": "有风险",
++        "unconfirmed": "未确认"
++    },
++    "PermissionsSetupSection": {
++        "Allow anonymous access": "允许匿名访问",
++        "Allow anonymous playground": "允许匿名游乐场",
++        "Allow anyone to create team sites": "允许任何人创建团队站点",
++        "Allow personal sites": "允许个人站点",
++        "Any logged-in user can create new team sites. Turn off to restrict team creation to admins only.": "任何登录用户都可以创建新的团队站点。关闭后将团队创建限制为仅管理员。",
++        "Apply & restart": "应用并重启",
++        "Apply and go live!": "应用并上线！",
++        "Applying settings and restarting…": "正在应用设置并重启…",
++        "Back to installation": "返回安装",
++        "Conflict": "冲突",
++        "DEFAULT PERMISSIONS": "默认权限",
++        "Environment": "环境",
++        "Grist is live!": "本软件已上线！",
++        "Loading permissions…": "正在加载权限…",
++        "Locked down": "已锁定",
++        "Open": "开放",
++        "Recommended": "推荐",
++        "Review these defaults before going live. You can change them later from the admin panel.": "上线前请查看这些默认设置。您可以稍后从管理面板更改它们。",
++        "Server did not restart in time. Please refresh the page.": "服务器未及时重启。请刷新页面。",
++        "Some settings are controlled by environment variables and cannot be changed here: {{vars}}. To modify them, update the corresponding variables in your server configuration and restart.": "某些设置由环境变量控制，无法在此处更改：{{vars}}。要修改它们，请更新服务器配置中的相应变量并重启。",
++        "The personal org is the only org available — personal sites must stay enabled or Grist will be non-functional.": "个人组织是唯一可用的组织——个人站点必须保持启用，否则本软件将无法运行。",
++        "Users can create their own personal sites with documents. Turn off to restrict all documents to team sites managed by admins.": "用户可以创建自己的带文档的个人站点。关闭后将所有文档限制在由管理员管理的团队站点中。",
++        "Visitors who aren't signed in can create and edit documents in a temporary playground. Turn off to require sign-in before creating any documents.": "未登录的访客可以在临时游乐场中创建和编辑文档。关闭后，创建任何文档前都需要登录。",
++        "Visitors who aren't signed in can view publicly shared documents. This is needed for link sharing and published forms.": "未登录的访客可以查看公开共享的文档。链接共享和已发布的表单需要此功能。",
++        "You have GRIST_SINGLE_ORG={{value}} set. With this, users only see one site — but personal sites and team creation still work behind the scenes. Worth locking down unless you have a specific reason to keep them.": "您已设置 GRIST_SINGLE_ORG={{value}}。这样用户只能看到一个站点——但个人站点和团队创建在幕后仍可工作。除非您有特定理由保留它们，否则值得锁定。",
++        "Your configuration changes have been applied and the server has been restarted. Grist is now in service and available to users.": "您的配置更改已应用，服务器已重启。本软件现已投入服务，用户可以使用。",
++        "Custom": "自定义",
++        "loading…": "加载中…"
++    },
++    "SandboxSection": {
++        "Active": "启用",
++        "Apply and Continue": "应用并继续",
++        "Applying...": "正在应用…",
++        "Continue": "继续",
++        "Detecting sandbox options...": "正在检测沙箱选项…",
++        "Error": "错误",
++        "No sandbox": "无沙箱",
++        "Not available": "不可用",
++        "Not recommended": "不推荐",
++        "Other options": "其他选项",
++        "Ready": "就绪",
++        "Recommended": "推荐",
++        "Sandboxing": "沙箱",
++        "Skip and Continue": "跳过并继续",
++        "Uses the built-in macOS sandbox. Good isolation for local use on a Mac.": "使用内置的 macOS 沙箱。适合在 Mac 上本地使用，隔离性好。",
++        "macOS sandbox": "macOS 沙箱",
++        "Sandbox": "沙箱",
++        "Revert": "撤销",
++        "Formulas have full system access. Only appropriate when you trust every document and its authors.": "公式拥有完整的系统访问权限。仅当您信任每个文档及其作者时才适用。",
++        "Formulas run in WebAssembly, fully compatible but slower than gVisor. Works on any platform.": "公式在 WebAssembly 中运行，完全兼容但比 gVisor 慢。适用于任何平台。",
++        "Grist runs user formulas as Python code. Sandboxing isolates this execution to protect your server. Without it, document formulas can access the full system.": "本软件将用户公式作为 Python 代码运行。沙箱将此执行隔离以保护您的服务器。没有沙箱，文档公式可以访问整个系统。",
++        "Sandbox type is set via the GRIST_SANDBOX_FLAVOR environment variable and cannot be changed here. Remove the variable and restart to configure via this wizard.": "沙箱类型通过 GRIST_SANDBOX_FLAVOR 环境变量设置，无法在此处更改。删除该变量并重启，即可通过此向导配置。",
++        "The fastest and most battle-tested sandbox. Each document's formulas run in their own isolated container.": "最快且经过充分实战检验的沙箱。每个文档的公式在各自隔离的容器中运行。"
++    },
++    "AdminPanelCss": {
++        "Confirmed": "已确认",
++        "For later": "稍后"
++    },
++    "BaseUrlSection": {
++        "Already set on this server.": "已在此服务器上设置。",
++        "Automatic": "自动",
++        "Base URL": "基础 URL",
++        "Confirm URL": "确认 URL",
++        "Could not reach server": "无法访问服务器",
++        "Could not reach server at this URL. ": "无法通过此 URL 访问服务器。",
++        "Failed to save": "保存失败",
++        "Grist is reachable": "本软件可访问",
++        "Leave automatic": "保持自动",
++        "Test URL": "测试 URL",
++        "Testing...": "测试中…",
++        "The URL where users and integrations reach this Grist server. Auth callbacks, API links, and email notifications all depend on this being correct.": "用户和集成访问本机服务的 URL。身份验证回调、API 链接和邮件通知都依赖于它的正确性。",
++        "This URL was auto-detected — confirm it is correct, then save.": "此 URL 是自动检测的——确认无误后保存。",
++        "URL is reachable": "URL 可访问",
++        "automatic": "自动",
++        "checking": "检查中",
++        "https:": {
++            "": {
++                "grist.example.com": "https://grist.example.com"
++            }
++        },
++        "not set": "未设置",
++        "set": "已设置",
++        "https://grist.example.com": "https://grist.example.com"
++    },
++    "QuickSetupServerStep": {
++        "Apply and Continue": "应用并继续",
++        "Base URL": "基础 URL",
++        "Confirm base URL and edition to continue": "确认基础 URL 和版本以继续",
++        "Confirm base URL to continue": "确认基础 URL 以继续",
++        "Confirm edition to continue": "确认版本以继续",
++        "Continue": "继续",
++        "Edition": "版本",
++        "Server": "服务器",
++        "Set your server's base URL and choose which edition of Grist to run.": "设置服务器的基础 URL 并选择要运行的版本。"
++    },
++    "AccountLeftPanel": {
++        "Account settings": "帐户设置",
++        "Developer": "开发者",
++        "Profile": "个人资料",
++        "Authorized apps": "已授权的应用",
++        "Personal site": "个人站点"
++    },
++    "SettingsLayout": {
++        "Authentication": "身份验证",
++        "Current authentication method": "当前身份验证方式",
++        "Installation": "安装",
++        "Sandbox settings for data engine": "数据引擎的沙箱设置",
++        "Sandboxing": "沙箱",
++        "Security Settings": "安全设置"
++    },
++    "SettingsLayout.d": {
++        "Authentication": "身份验证",
++        "Current authentication method": "当前身份验证方式",
++        "Installation": "安装",
++        "Sandbox settings for data engine": "数据引擎的沙箱设置",
++        "Sandboxing": "沙箱",
++        "Security Settings": "安全设置"
++    },
++    "QuickSetupContinueButton": {
++        "Apply and Continue": "应用并继续",
++        "Applying...": "正在应用…",
++        "Continue": "继续"
++    },
++    "AdminAccessDeniedCard": {
++        "Administrator Panel Unavailable": "管理员面板不可用",
++        "If you are the server operator, you can sign in using the boot key from your server logs.": "如果您是服务器操作者，可以使用服务器日志中的启动密钥登录。",
++        "Sign in with boot key": "使用启动密钥登录",
++        "You do not have access to the administrator panel.\nPlease log in as an administrator.": "您无权访问管理员面板。\n请以管理员身份登录。"
++    },
++    "PermissionsToggleModel": {
++        "Allow anonymous access": "允许匿名访问",
++        "Allow anonymous playground": "允许匿名游乐场",
++        "Allow anyone to create team sites": "允许任何人创建团队站点",
++        "Allow personal sites": "允许个人站点",
++        "Any logged-in user can create new team sites. Turn off to restrict team creation to admins only.": "任何登录用户都可以创建新的团队站点。关闭后将团队创建限制为仅管理员。",
++        "Permissions": "权限",
++        "Users can create their own personal sites with documents. Turn off to restrict all documents to team sites managed by admins.": "用户可以创建自己的带文档的个人站点。关闭后将所有文档限制在由管理员管理的团队站点中。",
++        "Visitors who aren't signed in can create and edit documents in a temporary playground. Turn off to require sign-in before creating any documents.": "未登录的访客可以在临时游乐场中创建和编辑文档。关闭后，创建任何文档前都需要登录。",
++        "Visitors who aren't signed in can view publicly shared documents. This is needed for link sharing and published forms.": "未登录的访客可以查看公开共享的文档。链接共享和已发布的表单需要此功能。",
++        "off": "关",
++        "on": "开",
++        "Sends anonymous usage metrics to Grist Labs. No document contents are collected. Configurable anytime from the admin panel.": "向官方发送匿名使用指标。不收集任何文档内容。可随时从管理面板配置。",
++        "Share product telemetry": "共享产品遥测数据"
++    },
++    "ScreenReaderAnnouncer": {
++        "Notification: {{notification}}": "通知：{{notification}}"
++    },
++    "ScreenReaderConfig": {
++        "Enable screen reader improvements": "启用屏幕阅读器改进",
++        "Press {{accessibilityModalShortcut}} for more information about screen reader navigation.": "按 {{accessibilityModalShortcut}} 了解有关屏幕阅读器导航的更多信息。"
++    },
++    "ScreenReaderFormatters": {
++        "Checked": "已勾选",
++        "Image": "图片",
++        "Toggled off": "已关闭",
++        "Toggled on": "已打开",
++        "Unchecked": "未勾选",
++        "heading {{- text}}": "标题 {{- text}}",
++        "link {{- label}}": "链接 {{- label}}",
++        "list: {{- items}}": "列表：{{- items}}",
++        "{{- text}} (link)": "{{- text}}（链接）"
++    },
++    "OutgoingRequestsStatus": {
++        "Allowed: any host (*)": "允许：任何主机 (*)",
++        "Allowed: {{list}}": "允许：{{list}}",
++        "Any editor could trigger a request to an internal URL.": "任何编辑者都可以触发对内部 URL 的请求。",
++        "Any host is allowed and no URL filter is in place.": "允许任何主机，且未设置 URL 过滤。",
++        "Checking…": "检查中…",
++        "For example, checking for updates or talking to your single sign-on provider.": "例如，检查更新或与您的单点登录提供商通信。",
++        "Grist connects directly. No HTTPS proxy is in place.": "本软件直接连接。未设置 HTTPS 代理。",
++        "Grist routes those requests through the URL filter you've set up.": "本软件通过您设置的 URL 过滤器路由这些请求。",
++        "Grist sends them straight out. You've opted out of URL filtering.": "本软件直接发送它们。您已选择不使用 URL 过滤。",
++        "No URL filter is set up. Features that need one stay switched off.": "未设置 URL 过滤器。需要过滤器的功能保持关闭。",
++        "Not filtered.": "未过滤。",
++        "Open to any host. The URL proxy is what keeps this safe.": "对任何主机开放。URL 代理保证了这一点的安全性。",
++        "Search docs for: {{envVar}}": "在文档中搜索：{{envVar}}",
++        "These requests go through your HTTPS proxy.": "这些请求通过您的 HTTPS 代理。",
++        "Three features can make Grist send HTTP requests on behalf of your users. Here's how each one is set up right now.": "有三个功能可以让本软件代表您的用户发送 HTTP 请求。以下是每个功能当前的设置情况。",
++        "When Grist itself reaches out…": "当本软件自身向外连接时…",
++        "When your users reach out…": "当您的用户向外连接时…",
++        "bypassed": "已绕过",
++        "checking": "检查中",
++        "filtered": "已过滤",
++        "not configured": "未配置",
++        "review": "查看",
++        "unfiltered": "未过滤",
++        "How user actions can reach the outside world": "用户操作如何连接到外部世界",
++        "Outgoing requests": "出站请求"
++    },
++    "McpConnectBanner": {
++        "**New!** Connect Grist to Claude and ChatGPT. [Try it now]({{mcp}})": "**新功能！** 将本软件连接到 Claude 和 ChatGPT。[立即试用]({{mcp}})"
++    },
++    "AdminSetupRequests": {
++        "1 request": "1 个请求",
++        "Clear": "清除",
++        "For": "对象",
++        "Setup requests": "设置请求",
++        "Setup steps users have asked for": "用户请求过的设置步骤",
++        "already done": "已完成",
++        "{{count}} requests_one": "{{count}} 个请求",
++        "{{count}} requests_other": "{{count}} 个请求"
++    },
++    "NotificationsAndAutomationsNudge": {
++        "1 person has asked for this.": "有 1 人请求过此功能。",
++        "Add a note": "添加备注",
++        "Ask questions and build formulas in plain language.": "用通俗语言提问并构建公式。",
++        "Ask the admin for this": "向管理员申请此功能",
++        "Everything below is waiting on": "以下所有内容都在等待",
++        "Get emailed when data changes, or when someone comments or mentions you.": "在数据变化时，或有人评论或提及您时，通过邮件通知您。",
++        "Next step": "下一步",
++        "Next step for everything below": "以下所有内容的下一步",
++        "Note sent.": "备注已发送。",
++        "Notifications and Automations": "通知和自动化",
++        "React to changes in your data automatically with custom emails, webhook calls, and more.": "通过自定义邮件、webhook 调用等方式自动响应数据变化。",
++        "Setting these up is done by whoever manages this Grist installation.": "这些设置由管理此安装的人员完成。",
++        "Some of these features are ready; others need more setup on this install.": "其中一些功能已就绪；另一些需要在此安装上做更多设置。",
++        "These features need additional setup on this install.": "这些功能需要在此安装上做额外设置。",
++        "This document can run automations, send notifications, and use an AI assistant.": "本文档可以运行自动化、发送通知并使用 AI 助手。",
++        "Waiting on": "等待",
++        "When you share a document, new members get an email invite.": "当您共享文档时，新成员会收到邮件邀请。",
++        "Why do you want this? Press Enter to send.": "您为什么想要此功能？按 Enter 发送。",
++        "You and 1 other have asked for this.": "您和另外 1 人请求过此功能。",
++        "You and {{count}} others have asked for this._one": "您和其他 {{count}} 人请求过此功能。",
++        "You and {{count}} others have asked for this._other": "您和其他 {{count}} 人请求过此功能。",
++        "You've asked for this.": "您请求过此功能。",
++        "{{count}} people have asked for this._one": "有 {{count}} 人请求过此功能。",
++        "{{count}} people have asked for this._other": "有 {{count}} 人请求过此功能。",
++        "{{done}} of {{total}} steps": "第 {{done}} 步，共 {{total}} 步"
++    },
++    "SetupSteps": {
++        "AI Assistant": "AI 助手",
++        "Automations": "自动化",
++        "Change & comment notifications": "更改和评论通知",
++        "Choose full Grist edition": "选择完整版",
++        "Connect a task queue (Redis)": "连接任务队列 (Redis)",
++        "Connect an AI provider": "连接 AI 提供商",
++        "Connect email delivery": "连接邮件投递",
++        "Invite emails": "邀请邮件",
++        "Use a plan with automations": "使用带自动化的套餐"
++    },
++    "VersionFooter": {
++        "Compare editions": "比较版本",
++        "Grist Community edition": "社区版",
++        "No official support": "无官方支持",
++        "Not the full edition": "不是完整版",
++        "Only community support": "仅社区支持",
++        "Release notes": "发布说明",
++        "Version {{- version}}": "版本 {{- version}}"
++    },
++    "RowNumbersMenu": {
++        "Hidden": "已隐藏",
++        "Numbers": "数字",
++        "Row IDs": "行 ID",
++        "Row numbers": "行号"
++    },
++    "HelpUsImproveSection": {
++        "A business or organization": "企业或组织",
++        "A couple of quick questions — optional, and only our team sees this.": "几个简单问题——可选，且只有我们的团队能看到。",
++        "AI response": "AI 回复",
++        "Conference": {
++            "event": "会议/活动"
++        },
++        "Developer": {
++            "IT": "开发者/IT"
++        },
++        "Education": {
++            "Research Institute": "教育/研究机构"
++        },
++        "Email is required when subscribing to updates.": "订阅更新时必须提供邮箱。",
++        "Email:": "邮箱：",
++        "Friend": {
++            "colleague": "朋友/同事"
++        },
++        "GitHub": "GitHub",
++        "Help us improve Grist": "帮助我们改进产品",
++        "How did you hear about Grist?": "您是如何了解到本软件的？",
++        "Individual or hobbyist": "个人或爱好者",
++        "Nonprofit": "非营利组织",
++        "Occasional email about new releases and important security notices.": "偶尔发送关于新版本和重要安全通知的邮件。",
++        "Other": "其他",
++        "Please enter a valid email address.": "请输入有效的邮箱地址。",
++        "Reddit": {
++            "forum": "Reddit/论坛"
++        },
++        "Search engine": "搜索引擎",
++        "Select…": "选择…",
++        "Send me product and security updates": "向我发送产品和安全更新",
++        "Social media": "社交媒体",
++        "What best describes you?": "以下哪项最符合您的情况？",
++        "Conference/event": "会议/活动",
++        "Developer/IT": "开发者/IT",
++        "Education/Research Institute": "教育/研究机构",
++        "Friend/colleague": "朋友/同事",
++        "Reddit/forum": "Reddit/论坛"
++    },
++    "QuickSetupApplyStep": {
++        "Apply and go live!": "应用并上线！",
++        "Applying settings and restarting…": "正在应用设置并重启…",
++        "Back to installation": "返回安装",
++        "Grist is live!": "本软件已上线！",
++        "Our servers may be experiencing issues. Please try again later.": "我们的服务器可能出现问题。请稍后再试。",
++        "Please try again.": "请重试。",
++        "Retry submission": "重新提交",
++        "Setup completion": "设置完成",
++        "We couldn't save your details or subscribe you to updates.": "我们无法保存您的信息或为您订阅更新。",
++        "We couldn't submit your details or your request to be kept up to date. Please try again.": "我们无法提交您的信息或接收更新的请求。请重试。",
++        "We saved your details, but couldn't subscribe you to updates.": "我们保存了您的信息，但无法为您订阅更新。",
++        "We subscribed you for product updates, but couldn't save your other details.": "我们已为您订阅产品更新，但无法保存您的其他信息。",
++        "Your configuration changes have been applied and the server has been restarted. Grist is now in service and available to users.": "您的配置更改已应用，服务器已重启。本软件现已投入服务，用户可以使用。",
++        "Grist needs restarting": "本软件需要重启",
++        "We couldn't submit your details or your request to be kept up to date.": "我们无法提交您的信息或接收更新的请求。"
++    },
++    "InstallationIdBlock": {
++        "Copy": "复制",
++        "Copy to clipboard": "复制到剪贴板",
++        "Installation ID": "安装 ID",
++        "Installation ID copied to clipboard": "安装 ID 已复制到剪贴板"
++    },
++    "AskTheAdmin": {
++        "1 person has asked for this.": "有 1 人请求过此功能。",
++        "Add a note": "添加备注",
++        "Ask the admin for this": "向管理员申请此功能",
++        "Note sent.": "备注已发送。",
++        "Why do you want this? Press Enter to send.": "您为什么想要此功能？按 Enter 发送。",
++        "You and 1 other have asked for this.": "您和另外 1 人请求过此功能。",
++        "You and {{count}} others have asked for this._one": "您和其他 {{count}} 人请求过此功能。",
++        "You and {{count}} others have asked for this._other": "您和其他 {{count}} 人请求过此功能。",
++        "You've asked for this.": "您请求过此功能。",
++        "{{count}} people have asked for this._one": "有 {{count}} 人请求过此功能。",
++        "{{count}} people have asked for this._other": "有 {{count}} 人请求过此功能。"
++    },
++    "AdminServersSection": {
++        "1 document": "1 个文档",
++        "1 other server has stopped reporting that it is running.": "另有 1 台服务器已停止报告其运行状态。",
++        "1 other server is registered but not accepting new documents.": "另有 1 台服务器已注册，但不接受新文档。",
++        "1 server": "1 台服务器",
++        "Another server has the same address, so requests meant for one may reach the other.": "另一台服务器使用相同地址，因此发往其中一台的请求可能会到达另一台。",
++        "Could not reach the server": "无法访问该服务器",
++        "Deregistered {{workerId}}, releasing {{count}} documents_one": "已注销 {{workerId}}，释放了 {{count}} 个文档",
++        "Deregistered {{workerId}}, releasing {{count}} documents_other": "已注销 {{workerId}}，释放了 {{count}} 个文档",
++        "Each document is held by one of these servers. Fleet-style routing.": "每个文档由这些服务器之一持有。Fleet 式路由。",
++        "Each document is held by one of these servers. Worker-pool routing.": "每个文档由这些服务器之一持有。工作池式路由。",
++        "GRIST_FLEET is set, but this build cannot proxy documents between servers, so documents are only reachable on the server assigned to them.": "已设置 GRIST_FLEET，但此版本无法在服务器之间代理文档，因此文档只能在其被分配的服务器上访问。",
++        "Give each server an address its peers can route to, and that no other server uses. Until then, requests for documents on these servers may reach the wrong one and fail.": "为每台服务器提供一个其对等服务器可以路由到、且没有其他服务器使用的地址。在此之前，对这些服务器上文档的请求可能会到达错误的服务器并失败。",
++        "Grist Fleet is an easy and well-supported way to scale Grist horizontally, so a pool of servers can shard load intelligently by document. With it, this section lists each server, the documents it holds, and whether it is running.": "服务器集群 是一种简单且受良好支持的横向扩展方式，服务器池可以按文档智能分片负载。使用它时，本部分列出每台服务器、它持有的文档以及它是否正在运行。",
++        "Grist Fleet is not in your activation key": "您的激活密钥中不包含 服务器集群",
++        "Has not said it is running for far longer than it should. A running server says so every few seconds, whether or not anyone asks.": "它已经很久没有报告其运行状态了。运行中的服务器每隔几秒就会报告一次，无论是否有人询问。",
++        "No document can be opened until a server is registered to hold it. Check that at least one server runs as a doc worker, and that it can reach Redis.": "在有服务器注册持有文档之前，无法打开任何文档。请检查至少有一台服务器作为文档工作进程运行，并且它可以访问 Redis。",
++        "No servers are registered to hold documents": "没有服务器注册持有文档",
++        "Refresh": "刷新",
++        "Refreshing…": "刷新中…",
++        "Registered, and keeping the documents it holds, but taking no new ones. Normal while a server shuts down.": "已注册，并保留它持有的文档，但不接受新文档。服务器关闭时这是正常现象。",
++        "Said it is running within the last few seconds.": "在过去几秒内报告了运行状态。",
++        "Server pool found": "找到服务器池",
++        "Servers": "服务器",
++        "Servers have stopped reporting that they are running": "服务器已停止报告其运行状态",
++        "Set options through the environment rather than on this page, so that every server is configured the same way.": "通过环境而不是在此页面上设置选项，以便每台服务器的配置相同。",
++        "Shares an address with {{list}}": "与 {{list}} 共用地址",
++        "Some servers share an address": "一些服务器共用地址",
++        "The Grist process may be gone, or unable to reach Redis, or simply too busy to say anything. Stop the server for good before doing anything about it, or a server that is merely busy could come back and write to documents another server now holds.": "本软件进程可能已经消失，或无法访问 Redis，或只是太忙而无法回应。在采取任何措施之前，请彻底停止该服务器，否则一台只是繁忙的服务器可能会回来并写入现在由另一台服务器持有的文档。",
++        "The list below is from the last successful check. Press Refresh to try again.": "下面的列表来自上次成功的检查。按刷新重试。",
++        "The servers registered to hold documents": "注册持有文档的服务器",
++        "This build does not support Grist Fleet": "此版本不支持 服务器集群",
++        "checking": "检查中",
++        "draining": "排空中",
++        "group {{group}}": "组 {{group}}",
++        "no proxy": "无代理",
++        "no servers": "无服务器",
++        "not reporting": "未报告",
++        "running": "运行中",
++        "shared address": "共用地址",
++        "this server": "此服务器",
++        "{{count}} documents_one": "{{count}} 个文档",
++        "{{count}} documents_other": "{{count}} 个文档",
++        "{{count}} of {{total}} not reporting_one": "{{count}} / {{total}} 未报告",
++        "{{count}} of {{total}} not reporting_other": "{{count}} / {{total}} 未报告",
++        "{{count}} other servers are registered but not accepting new documents._one": "另有 {{count}} 台服务器已注册，但不接受新文档。",
++        "{{count}} other servers are registered but not accepting new documents._other": "另有 {{count}} 台服务器已注册，但不接受新文档。",
++        "{{count}} other servers have stopped reporting that they are running._one": "另有 {{count}} 台服务器已停止报告其运行状态。",
++        "{{count}} other servers have stopped reporting that they are running._other": "另有 {{count}} 台服务器已停止报告其运行状态。",
++        "{{count}} servers_one": "{{count}} 台服务器",
++        "{{count}} servers_other": "{{count}} 台服务器",
++        "{{percent}}% load": "{{percent}}% 负载",
++        "Deregister": "注销",
++        "Deregister and release documents": "注销并释放文档",
++        "Deregister anyway": "仍然注销",
++        "Deregister anyway?": "仍然注销？",
++        "Deregister this server?": "注销此服务器？",
++        "Options for {{workerId}}": "{{workerId}} 的选项",
++        "This frees the documents held by {{workerId}} so other servers can serve them. Do this only if you've confirmed that server is gone for good.": "这会释放 {{workerId}} 持有的文档，以便其他服务器可以提供它们。仅当您确认该服务器已彻底消失时才这样做。",
++        "{{workerId}} is still reporting that it is running. Deregister it only if you know it is gone.": "{{workerId}} 仍在报告其运行状态。仅当您确定它已消失时才注销它。"
++    },
++    "GristImportEntryPoints": {
++        "Copy data from another document": "从另一个文档复制数据"
++    },
++    "GristImportUI": {
++        "1 warning": "1 条警告",
++        "Cancel": "取消",
++        "Choose destination": "选择目标",
++        "Continue": "继续",
++        "Copy 1 table": "复制 1 个表",
++        "Copy from {{docName}} in progress. Do not navigate away from this page.": "正在从 {{docName}} 复制。请不要离开此页面。",
++        "Copy tables": "复制表",
++        "Copy {{count}} tables_one": "复制 {{count}} 个表",
++        "Copy {{count}} tables_other": "复制 {{count}} 个表",
++        "Copying data from another document is available in the full edition of Grist.": "从另一个文档复制数据在完整版中提供。",
++        "Copying data from another document is available on Business plans and above.": "从另一个文档复制数据在 Business 及以上套餐中提供。",
++        "Copying tables...": "正在复制表…",
++        "Destination": "目标",
++        "Document": "文档",
++        "Existing tables": "现有表",
++        "Failed to fetch document tables": "获取文档的表失败",
++        "New table": "新建表",
++        "New table: structure only": "新建表：仅结构",
++        "No documents available in this workspace.": "此工作区中没有可用的文档。",
++        "No workspaces available in this site.": "此站点中没有可用的工作区。",
++        "Select tables to copy from {{docName}}": "选择要从 {{docName}} 复制的表",
++        "Select the Grist document to copy data from.": "选择要从中复制数据的文档。",
++        "Site": "站点",
++        "Skip": "跳过",
++        "Source tables": "源表",
++        "Structure only": "仅结构",
++        "Try for free": "免费试用",
++        "Try full Grist": "试用完整版",
++        "Workspace": "工作区",
++        "loading your tables...": "正在加载您的表…",
++        "{{count}} warnings_one": "{{count}} 条警告",
++        "{{count}} warnings_other": "{{count}} 条警告"
++    },
++    "HomeLearningResources": {
++        "A 3 minute tour of Grist": "3 分钟快速导览",
++        "Grist Tutorial": "入门教程",
++        "Help Center": "帮助中心",
++        "Learn Grist": "学习使用",
++        "Learn the basics, step by step": "一步步学习基础知识",
++        "Learning resources": "学习资源",
++        "Tutorials and live sessions": "教程和直播课程",
++        "Tutorials, docs, guides and videos": "教程、文档、指南和视频",
++        "Video Tour": "视频导览",
++        "Webinars": "网络研讨会"
++    },
++    "HomeNewDocBlock": {
++        "Blank document": "空白文档",
++        "Import file": "导入文件",
++        "Templates": "模板"
++    },
++    "startDocGristImport": {
++        "Copy data from another document": "从另一个文档复制数据"
++    },
++    "startHomeGristImport": {
++        "Copy data from another document": "从另一个文档复制数据",
++        "Data can't be copied to the current workspace.": "数据无法复制到当前工作区。"
++    },
++    "TopProblems": {
++        "{{count}} problems need attention_one": "{{count}} 个问题需要注意",
++        "{{count}} problems need attention_other": "{{count}} 个问题需要注意",
++        "{{count}} warnings_one": "{{count}} 条警告",
++        "{{count}} warnings_other": "{{count}} 条警告",
++        "{{count}} dismissed_one": "已忽略 {{count}} 项",
++        "{{count}} dismissed_other": "已忽略 {{count}} 项",
++        "Click to show them again.": "点击以重新显示它们。",
++        "Dismiss": "忽略",
++        "Grist may not be safe or may not work until these are fixed.": "在修复这些问题之前，本软件可能不安全或无法工作。",
++        "Show": "显示",
++        "These may be fine for your setup, but check them.": "这些问题对您的设置可能没问题，但请检查一下。"
++    },
++    "WidgetCreatorSectionConfig": {
++        "Ask assistant": "询问助手",
++        "Close editor": "关闭编辑器",
++        "Edit code": "编辑代码",
++        "Edit source": "编辑源代码",
++        "In-document custom widget": "文档内自定义组件",
++        "Its code is saved in this document, so copies and exports keep it.": "它的代码保存在此文档中，因此副本和导出文件都会保留它。",
++        "Use assistant": "使用助手",
++        "WIDGET": "组件"
++    },
++    "WidgetCreatorView": {
++        "Ask the assistant": "询问助手",
++        "Close editor": "关闭编辑器",
++        "Copy error": "复制错误",
++        "Don't save": "不保存",
++        "Edit source": "编辑源代码",
++        "Empty": "空",
++        "Error copied": "错误已复制",
++        "Error on line {{line}}: {{- message}}": "第 {{line}} 行出错：{{- message}}",
++        "Error: {{- message}}": "错误：{{- message}}",
++        "Expand the widget": "展开组件",
++        "Fix this error in the widget code: {{- error}}": "修复组件代码中的此错误：{{- error}}",
++        "Learn more": "了解更多",
++        "Open the code": "打开代码",
++        "Save": "保存",
++        "Save the code ({{shortcut}})": "保存代码 ({{shortcut}})",
++        "Save your changes?": "保存您的更改？",
++        "Saved": "已保存",
++        "Send to assistant": "发送给助手",
++        "Source": "源代码",
++        "The widget has changes that are not saved. If you close the editor without saving, they are lost.": "组件有未保存的更改。如果您关闭编辑器而不保存，它们将会丢失。",
++        "This widget is empty.": "此组件为空。",
++        "Toggle preview": "切换预览",
++        "Too narrow for the code": "太窄，无法显示代码",
++        "Too narrow for the code. Expand to see and edit it.": "太窄，无法显示代码。展开以查看和编辑。",
++        "Use assistant": "使用助手",
++        "What should this widget show?": "此组件应显示什么？",
++        "Write html and js code": "编写 html 和 js 代码",
++        "or": "或",
++        "write it yourself": "自己编写",
++        "{{ask}}, or {{write}}": "{{ask}}，或{{write}}"
++    },
++    "errors": {
++        "The table '{{tableId}}' is managed by Grist and can't be modified": "表 '{{tableId}}' 由系统管理，无法修改"
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/assets/locales/zh_Hans.server.json b/assets/locales/zh_Hans.server.json
+index 1d6c4b4..088a63f 100644
+--- a/assets/locales/zh_Hans.server.json
++++ b/assets/locales/zh_Hans.server.json
+@@ -5,11 +5,13 @@
+     "sendAppPage": {
+         "Loading...": "加载中...",
+         "og-description": "超越表格的现代开源电子表格",
+-        "og-title": "Grist，电子表格的革新之作"
++        "og-title": "数据表格工作台"
+     },
+     "access": {
+         "docNoAccess": "您无权访问此文档。",
+-        "docDisabled": "本文档已禁用。"
++        "docDisabled": "本文档已禁用。",
++        "userDisabled": "用户已被禁用（原因：{{- reason }}）",
++        "userDisabledReasonMissing": "未提供原因"
+     },
+     "admin": {
+         "emptyOrg": "在 `GRIST_INSTALL_ADMIN_ORG={{org}}` 所定义的管理组织中未发现所有者",
+@@ -20,4 +22,4 @@
+     "DocApi": {
+         "UntitledDocument": "无标题文档"
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/static/form.html b/static/form.html
+index cd5a28c..c400334 100644
+--- a/static/form.html
++++ b/static/form.html
+@@ -9,7 +9,7 @@
+   <link rel="icon" type="image/x-icon" href="icons/favicon.png" />
+   <link rel="stylesheet" href="icons/icons.css">
+   <!-- INSERT CUSTOM -->
+-  <title>Grist Form<!-- INSERT TITLE SUFFIX --></title>
++  <title>表单<!-- INSERT TITLE SUFFIX --></title>
+ </head>
+ <body>
+   <!-- INSERT CONFIG -->
+diff --git a/static/test.html b/static/test.html
+index af305a9..9850c3a 100644
+--- a/static/test.html
++++ b/static/test.html
+@@ -4,7 +4,7 @@
+   <head>
+     <meta charset="utf-8">
+     <base href="/v/gtag/">
+-    <title>Grist Tests</title>
++    <title>测试</title>
+     <script src="jquery/dist/jquery.min.js"></script>
+     <script src="plotly/plotly-latest.min.js"></script>
+     <script src="./mocha.js"></script>
+diff --git a/static/ui-icons/Logo/GristLogo.svg b/static/ui-icons/Logo/GristLogo.svg
+index 7b9d466..36c6373 100644
+--- a/static/ui-icons/Logo/GristLogo.svg
++++ b/static/ui-icons/Logo/GristLogo.svg
+@@ -1,38 +1,8 @@
+-<?xml version="1.0" encoding="UTF-8"?>
+-<svg width="41px" height="38px" viewBox="0 0 41 38" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+-    <!-- Generator: Sketch 52.5 (67469) - http://www.bohemiancoding.com/sketch -->
+-    <title>Slice 1</title>
+-    <desc>Created with Sketch.</desc>
+-    <g id="Page-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+-        <g id="grist" transform="translate(0.664062, 0.917969)">
+-            <g id="g10" transform="translate(0.022193, 0.074918)">
+-                <g id="g4348">
+-                    <g id="g12" transform="translate(27.448160, 0.168619)" fill="#2CB0AF">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path14"></path>
+-                    </g>
+-                    <g id="g16" transform="translate(19.325608, 5.175230) scale(-1, 1) translate(-19.325608, -5.175230) translate(13.767731, 0.168619)" fill="#2CB0AF">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path18"></path>
+-                    </g>
+-                    <g id="g20" transform="translate(5.771053, 17.753945) scale(-1, 1) translate(-5.771053, -17.753945) translate(0.213175, 12.747333)" fill="#F9AE41">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path22"></path>
+-                    </g>
+-                    <g id="g24" transform="translate(5.771053, 30.332572) scale(-1, 1) translate(-5.771053, -30.332572) translate(0.213175, 25.325961)" fill="#F9AE41">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path26"></path>
+-                    </g>
+-                    <g id="g28" transform="translate(19.325608, 17.753945) scale(-1, 1) translate(-19.325608, -17.753945) translate(13.767731, 12.747333)" fill="#D2D2D2">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path30"></path>
+-                    </g>
+-                    <g id="g32" transform="translate(27.448160, 12.747333)" fill="#D2D2D2">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path34"></path>
+-                    </g>
+-                    <g id="g36" transform="translate(19.325608, 30.332572) scale(-1, 1) translate(-19.325608, -30.332572) translate(13.767731, 25.325961)" fill="#D2D2D2">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path38"></path>
+-                    </g>
+-                    <g id="g40" transform="translate(27.448160, 25.325961)" fill="#D2D2D2">
+-                        <path d="M10.8624745,0.0985917347 L5.01558743,0.0985917347 C2.31763491,0.0985917347 0.12730186,2.28892009 0.12730186,4.98684183 L0.12730186,9.85788972 L6.02023995,9.85788972 C8.69278503,9.85788972 10.8624745,7.68810131 10.8624745,5.01559775 L10.8624745,0.0985917347 Z" id="path42"></path>
+-                    </g>
+-                </g>
+-            </g>
+-        </g>
+-    </g>
+-</svg>
+\ No newline at end of file
++<svg width="41px" height="38px" viewBox="0 0 41 38" version="1.1" xmlns="http://www.w3.org/2000/svg">
++  <rect x="1.5" y="1.5" width="38" height="35" rx="7" fill="#1D4ED8"/>
++  <rect x="9" y="8" width="23" height="22" rx="2.5" fill="#FFFFFF"/>
++  <path d="M9 10.5 A2.5 2.5 0 0 1 11.5 8 L29.5 8 A2.5 2.5 0 0 1 32 10.5 L32 15.33 L9 15.33 Z" fill="#3B82F6"/>
++  <rect x="24.33" y="15.33" width="7.67" height="7.33" fill="#F59E0B"/>
++  <path d="M16.67 8 V30 M24.33 8 V30 M9 15.33 H32 M9 22.67 H32" stroke="#94A3B8" stroke-width="1.1"/>
++  <rect x="9" y="8" width="23" height="22" rx="2.5" fill="none" stroke="#1E3A8A" stroke-width="1.2"/>
++</svg>

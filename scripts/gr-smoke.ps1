@@ -1,0 +1,222 @@
+# 数据表格工作台 Tauri 壳 Windows 云机冒烟（GitHub Actions windows-latest）
+#
+# 前置：同一 job 已完成 `npx tauri build`，NSIS 安装包位于
+# gr-shell/src-tauri/target/release/bundle/nsis/*-setup.exe。
+# 壳行为（gr-shell/src-tauri/src/lib.rs）：窗口加载中页 → 探活本地服务 →
+# 导航到 http://127.0.0.1:<port>/；服务 = 资源目录 grist-app 里的随包 node.exe
+# 跑 _build/stubs/app/server/server.js；数据目录 %APPDATA%\com.biaoge.workbench\data；
+# 关窗 taskkill /T /F 杀掉 node 进程树。
+# 流程：静默安装 → 首启 → 主窗口出现 → node 服务监听 → 落地页 200 →
+# 数据目录落盘（home.sqlite3）→ 主窗口截图 → 关窗 → 断言 node 服务全退。
+
+[CmdletBinding()]
+param(
+    [string]$BundleDir   = (Join-Path $PSScriptRoot '..\gr-shell\src-tauri\target\release\bundle\nsis'),
+    [string]$ArtifactDir = (Join-Path $PSScriptRoot '..\artifacts\gr-tauri')
+)
+
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force -Path $ArtifactDir | Out-Null
+$ResultLog = Join-Path $ArtifactDir 'gr-results.log'
+$ShotPath  = Join-Path $ArtifactDir 'main-window.png'
+
+$script:StepNo = 0
+function Log([string]$Msg) {
+    $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $Msg
+    Write-Host $line
+    Add-Content -Path $ResultLog -Value $line -Encoding UTF8
+}
+function Step([string]$Name, [scriptblock]$Body) {
+    $script:StepNo++
+    Log ("=== STEP {0}: {1} ===" -f $script:StepNo, $Name)
+    & $Body
+    Log ("--- STEP {0} OK ---" -f $script:StepNo)
+}
+function Assert([bool]$Cond, [string]$Msg) {
+    if (-not $Cond) { throw "断言失败: $Msg" }
+}
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WinCapGR {
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+}
+'@
+Add-Type -AssemblyName System.Drawing
+
+function Save-WindowScreenshot([IntPtr]$Hwnd, [string]$OutPath) {
+    $rect = New-Object WinCapGR+RECT
+    Assert ([WinCapGR]::GetWindowRect($Hwnd, [ref]$rect)) 'GetWindowRect 失败'
+    $w = $rect.Right - $rect.Left; $h = $rect.Bottom - $rect.Top
+    Log "窗口尺寸: ${w}x${h}"
+    Assert ($w -gt 100 -and $h -gt 100) "窗口尺寸异常: ${w}x${h}"
+    $bmp = New-Object System.Drawing.Bitmap($w, $h)
+    $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+    $hdc = $gfx.GetHdc()
+    $ok  = [WinCapGR]::PrintWindow($Hwnd, $hdc, 2)
+    $gfx.ReleaseHdc($hdc); $gfx.Dispose()
+    Log "PrintWindow 返回: $ok"
+    $colors = New-Object 'System.Collections.Generic.HashSet[int]'
+    for ($x = 0; $x -lt $w; $x += [math]::Max(1, [int]($w / 40))) {
+        for ($y = 0; $y -lt $h; $y += [math]::Max(1, [int]($h / 40))) {
+            [void]$colors.Add($bmp.GetPixel($x, $y).ToArgb())
+        }
+    }
+    Log "截图采样不同颜色数: $($colors.Count)"
+    if ($colors.Count -lt 8) {
+        Log 'PrintWindow 疑似空白，改用整屏 CopyFromScreen 兜底'
+        Add-Type -AssemblyName System.Windows.Forms
+        $bmp.Dispose()
+        $bmp = New-Object System.Drawing.Bitmap($rect.Right, $rect.Bottom)
+        $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+        $gfx.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+        $gfx.Dispose()
+        $crop = $bmp.Clone((New-Object System.Drawing.Rectangle($rect.Left, $rect.Top, $w, $h)), $bmp.PixelFormat)
+        $bmp.Dispose(); $bmp = $crop
+    }
+    $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+    Assert (Test-Path $OutPath) '截图未生成'
+    Log "截图已存: $OutPath"
+}
+
+function Get-ServiceNodeProcs {
+    Get-Process -Name 'node' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path -match 'grist-app' }
+}
+
+function Wait-ServicePort([int]$TimeoutSec) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 3
+        foreach ($svc in (Get-ServiceNodeProcs)) {
+            $conns = Get-NetTCPConnection -OwningProcess $svc.Id -State Listen -ErrorAction SilentlyContinue
+            if ($conns) { return ($conns | Select-Object -First 1).LocalPort }
+        }
+    }
+    return 0
+}
+
+function Wait-MainWindow([string]$ExePath, [int]$TimeoutSec) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 2
+        $proc = Get-Process -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $ExePath -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        if ($proc) { return $proc.MainWindowHandle }
+    }
+    return [IntPtr]::Zero
+}
+
+function Wait-Http200([string]$Url, [int]$TimeoutSec) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 3
+        try {
+            $r = Invoke-WebRequest -Uri $Url -TimeoutSec 15 -ErrorAction Stop
+            if ($r.StatusCode -eq 200) { return $r }
+        } catch { Log "等待 $Url : $($_.Exception.Message)" }
+    }
+    return $null
+}
+
+try {
+    $script:Installer = $null
+    Step '定位 NSIS 安装包' {
+        $found = Get-ChildItem -Path $BundleDir -Filter '*-setup.exe' -File -ErrorAction SilentlyContinue |
+                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        Assert ($null -ne $found) "bundle 目录没有 *-setup.exe: $BundleDir"
+        $script:Installer = $found.FullName
+        Log "安装包: $($script:Installer)（$($found.Length) 字节）"
+        Copy-Item $script:Installer (Join-Path $ArtifactDir $found.Name) -Force
+    }
+
+    $script:MainExe = $null
+    $script:DataRoot = Join-Path $env:APPDATA 'com.biaoge.workbench'
+    $script:DataDir  = Join-Path $script:DataRoot 'data'
+    Step '静默安装（NSIS /S）并定位主程序' {
+        if (Test-Path $script:DataRoot) { Remove-Item $script:DataRoot -Recurse -Force }
+        $p = Start-Process -FilePath $script:Installer -ArgumentList '/S' -PassThru -Wait
+        Log "安装器退出码: $($p.ExitCode)"
+        $deadline = (Get-Date).AddSeconds(180)
+        while ((Get-Date) -lt $deadline -and -not $script:MainExe) {
+            $hits = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter 'biaoge-gongzuotai.exe' -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -ne $script:Installer }
+            $first = $hits | Select-Object -First 1
+            if ($first) { $script:MainExe = $first.FullName }
+            if (-not $script:MainExe) { Start-Sleep -Seconds 4 }
+        }
+        Assert (-not [string]::IsNullOrEmpty($script:MainExe)) '安装后没找到 biaoge-gongzuotai.exe'
+        Log "主程序: $($script:MainExe)"
+        $installDir = Split-Path $script:MainExe
+        $appRes = Join-Path $installDir 'grist-app'
+        Assert (Test-Path (Join-Path $appRes 'node.exe')) '安装目录 grist-app 里没有 node.exe'
+        Assert (Test-Path (Join-Path $appRes '_build\stubs\app\server\server.js')) '安装目录 grist-app 里没有服务入口 server.js'
+        Log '安装目录应用树完整（node.exe + server.js 在位）'
+        $wv = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
+        Log "WebView2 Runtime 版本（HKLM）: $wv"
+    }
+
+    $script:Hwnd = [IntPtr]::Zero
+    $script:Port = 0
+    Step '首启：主窗口 + node 服务监听 + 落地页 200 + 数据落盘' {
+        Start-Process -FilePath $script:MainExe
+        $script:Hwnd = Wait-MainWindow $script:MainExe 120
+        Assert ($script:Hwnd -ne [IntPtr]::Zero) '120 秒内主窗口未出现'
+        [void][WinCapGR]::ShowWindowAsync($script:Hwnd, 3)
+        Log "主窗口句柄: $($script:Hwnd)"
+        $script:Port = Wait-ServicePort 300
+        Assert ($script:Port -gt 0) 'node 服务未在 300 秒内监听端口'
+        Log "服务端口: $($script:Port)"
+        $base = "http://127.0.0.1:$($script:Port)"
+        $script:Base = $base
+        $page = Wait-Http200 "$base/" 180
+        Assert ($null -ne $page) '落地页未在 180 秒内返回 200'
+        $page.Content | Out-File -FilePath (Join-Path $ArtifactDir 'landing-page.html') -Encoding UTF8
+        Assert ($page.Content -notmatch '(?i)getgrist|support\.getgrist') '落地页 HTML 里仍有原厂支持域名'
+        Log '落地页 200 且无原厂支持域名'
+        Assert (Test-Path (Join-Path $script:DataDir 'home.sqlite3')) '数据目录里没有 home.sqlite3（TYPEORM_DATABASE 未落到数据目录）'
+        Log '数据目录落盘确认：home.sqlite3 在位'
+    }
+
+    Step '等 WebView 导航完成并截图主窗口' {
+        Start-Sleep -Seconds 15
+        Add-Type -AssemblyName UIAutomationClient
+        $el = [System.Windows.Automation.AutomationElement]::FromHandle($script:Hwnd)
+        Assert ($null -ne $el) 'UIA 取不到主窗口'
+        Log "窗口标题: '$($el.Current.Name)'"
+        Save-WindowScreenshot -Hwnd $script:Hwnd -OutPath $ShotPath
+    }
+
+    Step '关主窗口后 node 服务应全部退出（超时 30s）' {
+        [void][WinCapGR]::PostMessage($script:Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)  # WM_CLOSE
+        $deadline = (Get-Date).AddSeconds(30)
+        $gone = $false
+        while ((Get-Date) -lt $deadline -and -not $gone) {
+            Start-Sleep -Seconds 2
+            if (-not (Get-ServiceNodeProcs)) { $gone = $true }
+        }
+        Assert ($gone) '关窗 30 秒后 grist-app 的 node 服务仍在运行（壳退出未带走服务）'
+        Log 'node 服务已随关窗退出'
+    }
+
+    Log '=== GR 壳冒烟通过 ✅（装得上、首启免登录服务起、数据落盘、关窗停服） ==='
+    $exitCode = 0
+} catch {
+    Log ("=== GR 壳冒烟失败 ❌ 卡在第 {0} 步附近: {1}" -f $script:StepNo, $_.Exception.Message)
+    $exitCode = 1
+} finally {
+    if ($script:MainExe) {
+        $installDir = Split-Path $script:MainExe
+        Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and ($_.Path.StartsWith($installDir) -or $_.Path.StartsWith($script:DataRoot)) } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+    Log '已清理进程'
+}
+exit $exitCode
