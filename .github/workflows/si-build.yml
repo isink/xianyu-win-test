@@ -73,7 +73,7 @@ jobs:
           Copy-Item (Join-Path $assets 'apple-touch-icon.png') (Join-Path $work 'src\public\apple-touch-icon.png') -Force
           Write-Host '补丁应用完成，图标已就位，校验通过'
 
-      - name: Composer install first (bun file: deps point into vendor/)
+      - name: 'Composer install first (bun file deps point into vendor)'
         shell: pwsh
         working-directory: si-work/src
         env:
