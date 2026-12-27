@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"default capabilities: core only","identifier":"default","permissions":["core:default"],"windows":["main"]}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>客户管理工作台</title>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background:#0d2f47; color:#e8f4fc;
+         display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }
+  .box { text-align:center; }
+  .spin { width:42px; height:42px; margin:0 auto 18px; border-radius:50%;
+          border:4px solid rgba(255,255,255,.2); border-top-color:#4db2ec;
+          animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  p { opacity:.85; line-height:1.7; }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="spin"></div>
+    <h2>正在启动客户管理工作台…</h2>
+    <p>本地服务启动完成后将自动进入登录页。<br>首次启动需要初始化数据，通常需要一两分钟，请稍候。<br>数据只保存在本机，不上传云端。</p>
+  </div>
+</body>
+</html>

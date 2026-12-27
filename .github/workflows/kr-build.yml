@@ -1,0 +1,186 @@
+name: kr-build
+
+# 客户管理工作台（Krayin v2.2.8 本地化版）Windows 云机验证：
+#   build-and-smoke：下上游 v2.2.8 → 打 kr-src.patch（汉化/去品牌/SQLite/router）
+#     → composer install --no-dev → 暂存应用目录（剔除开发态）→ 随包 PHP 8.4
+#     → Tauri NSIS 打包 → kr-smoke.ps1（安装/首启预装/junction/登录/CRM 主线/关窗停服）
+#   screenshots：应用目录产物 → kr-shots.ps1（预装+演示数据+puppeteer 截 5 张商品图）
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout（本仓库：补丁/壳/脚本）
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup PHP 8.4（composer 构建用，同时作随包运行时来源）
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, iconv, intl, mbstring, openssl, pdo_sqlite, sqlite3, tokenizer, xml, zip, exif, sodium
+          tools: composer:v2
+
+      - name: Setup Rust（Tauri 构建）
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 下载上游 v2.2.8 并打 kr-src.patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'kr-work' | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/krayin/laravel-crm/archive/refs/tags/v2.2.8.zip' -OutFile 'kr-work\upstream.zip' -TimeoutSec 300
+          Expand-Archive -Path 'kr-work\upstream.zip' -DestinationPath 'kr-work' -Force
+          Move-Item 'kr-work\laravel-crm-2.2.8' 'kr-work\src'
+          $patchRaw = [System.IO.File]::ReadAllText("$PWD\kr-build\kr-src.patch", [System.Text.Encoding]::UTF8)
+          $patchFixed = $patchRaw -replace "`r`n", "`n"
+          [System.IO.File]::WriteAllText("$PWD\kr-build\kr-src.patch", $patchFixed, (New-Object System.Text.UTF8Encoding($false)))
+          git apply --directory="kr-work/src" --whitespace=nowarn "kr-build/kr-src.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'kr-src.patch 应用失败' }
+          Copy-Item 'kr-build\assets\favicon-src.ico'   'kr-work\src\packages\Webkul\Admin\src\Resources\assets\images\favicon.ico' -Force
+          Copy-Item 'kr-build\assets\favicon-build.ico' 'kr-work\src\public\admin\build\assets\favicon-BtbgZBji.ico' -Force
+          if (-not (Test-Path 'kr-work\src\router.php')) { throw '补丁后缺 router.php' }
+          if (-not (Test-Path 'kr-work\src\lang\zh_CN\auth.php')) { throw '补丁后缺 lang\zh_CN' }
+          if (-not (Select-String -Path 'kr-work\src\packages\Webkul\Admin\src\Config\core_config.php' -Pattern '客户管理工作台' -Quiet)) { throw 'core_config.php 未去品牌/未切默认语言' }
+          '补丁应用与断言通过'
+
+      - name: composer install --no-dev
+        shell: pwsh
+        working-directory: kr-work/src
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # package:discover 需要一个可读的 .env；先写暂存版（暂存阶段会删除，壳在买家机重写）
+          $dbPath = ($PWD.Path + '\database\database.sqlite') -replace '\\', '/'
+          $envText = @"
+          APP_NAME='客户管理工作台'
+          APP_ENV=production
+          APP_KEY=
+          APP_DEBUG=false
+          APP_LOCALE=zh_CN
+          APP_CURRENCY=CNY
+          DB_CONNECTION=sqlite
+          DB_DATABASE=$dbPath
+          "@
+          [IO.File]::WriteAllText("$PWD\.env", $envText, (New-Object System.Text.UTF8Encoding($false)))
+          composer install --no-dev --optimize-autoloader --no-interaction
+          if ($LASTEXITCODE -ne 0) { throw 'composer install 失败' }
+          if (-not (Test-Path 'vendor\autoload.php')) { throw '缺 vendor\autoload.php' }
+          'composer install 通过'
+
+      - name: 暂存应用目录（剔除开发态）+ 随包 PHP 8.4
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'kr-work\app' | Out-Null
+          # /XF .env：开发态 .env 绝不进包（壳在买家机按真实路径重写）
+          robocopy 'kr-work\src' 'kr-work\app' /E /XD node_modules .git tests .github /XF .env /NFL /NDL /NJH /NJS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy 应用目录失败，退出码 $LASTEXITCODE" }
+          # 清运行态：installed 标记 / 开发数据库 / 日志 / 编译缓存 / storage 链接
+          Remove-Item 'kr-work\app\storage\installed' -Force -ErrorAction SilentlyContinue
+          Remove-Item 'kr-work\app\database\database.sqlite' -Force -ErrorAction SilentlyContinue
+          Remove-Item 'kr-work\app\public\storage' -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem 'kr-work\app\storage\logs' -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem 'kr-work\app\bootstrap\cache' -Filter '*.php' -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          foreach ($sub in 'cache','sessions','views') {
+              $d = "kr-work\app\storage\framework\$sub"
+              if (Test-Path $d) { Get-ChildItem $d -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
+          }
+          [IO.File]::WriteAllText("$PWD\kr-work\app\app-version.txt", "2.2.8-1`n", (New-Object System.Text.UTF8Encoding($false)))
+          if (Test-Path 'kr-work\app\.env') { throw '.env 漏进暂存目录' }
+          if (-not (Test-Path 'kr-work\app\artisan')) { throw '暂存目录缺 artisan' }
+          if (-not (Test-Path 'kr-work\app\router.php')) { throw '暂存目录缺 router.php' }
+          if (-not (Test-Path 'kr-work\app\vendor\autoload.php')) { throw '暂存目录缺 vendor' }
+          $phpDir = Split-Path (Get-Command php).Source
+          New-Item -ItemType Directory -Force -Path 'kr-work\app\php' | Out-Null
+          Copy-Item "$phpDir\*" 'kr-work\app\php' -Recurse -Force
+          if (-not (Test-Path 'kr-work\app\php\php.exe')) { throw '随包 php.exe 缺失' }
+          # 用壳的启动参数验模块齐全
+          $exts = 'php_curl.dll','php_fileinfo.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_sodium.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_soap.dll','php_sockets.dll'
+          $phpArgs = @('-n', '-d', 'extension_dir=php\ext', '-d', 'opcache.enable_cli=1')
+          foreach ($e in $exts) { $phpArgs += @('-d', "extension=$e") }
+          $phpArgs += '-m'
+          $mods = (& 'kr-work\app\php\php.exe' @phpArgs 2>&1 | Out-String)
+          $mods | Out-Host
+          foreach ($need in 'bcmath','ctype','curl','dom','fileinfo','gd','iconv','intl','libxml','mbstring','openssl','PDO','pdo_sqlite','SimpleXML','sodium','sqlite3','tokenizer','xml','xmlreader','xmlwriter','zip','exif','Zend OPcache') {
+              if ($mods -notmatch "(?m)^$([regex]::Escape($need))\s*$") { throw "随包 PHP 缺模块: $need" }
+          }
+          '随包 PHP 8.4 模块断言通过'
+
+      - name: 上传应用目录产物（供 screenshots job）
+        uses: actions/upload-artifact@v4
+        with:
+          name: kr-app
+          path: kr-work/app
+          include-hidden-files: true
+          retention-days: 3
+
+      - name: 应用目录放入壳资源并 Tauri 构建（NSIS）
+        shell: pwsh
+        working-directory: kr-shell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'src-tauri\resources\kr-app' | Out-Null
+          robocopy '..\kr-work\app' 'src-tauri\resources\kr-app' /E /NFL /NDL /NJH /NJS | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw "robocopy 资源失败，退出码 $LASTEXITCODE" }
+          Remove-Item 'src-tauri\resources\kr-app\.gitkeep' -Force -ErrorAction SilentlyContinue
+          if (-not (Test-Path 'src-tauri\resources\kr-app\php\php.exe')) { throw '资源缺 php.exe' }
+          if (-not (Test-Path 'src-tauri\resources\kr-app\artisan')) { throw '资源缺 artisan' }
+          if (-not (Test-Path 'src-tauri\resources\kr-app\app-version.txt')) { throw '资源缺 app-version.txt' }
+          npm install --no-fund --no-audit
+          if ($LASTEXITCODE -ne 0) { throw 'npm install 失败' }
+          npx tauri build
+          if ($LASTEXITCODE -ne 0) { throw 'tauri build 失败' }
+          Get-ChildItem 'src-tauri\target\release\bundle\nsis\*-setup.exe' | Select-Object Name, Length
+
+      - name: 壳冒烟（安装→首启预装→junction→登录→CRM 主线→关窗停服）
+        shell: pwsh
+        run: ./scripts/kr-smoke.ps1
+
+      - name: 上传冒烟产物（失败排障用）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kr-tauri-smoke
+          path: artifacts/kr-tauri
+          if-no-files-found: warn
+          retention-days: 7
+
+  screenshots:
+    needs: build-and-smoke
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout（本仓库：脚本与 shots.js）
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 下载应用目录产物
+        uses: actions/download-artifact@v4
+        with:
+          name: kr-app
+          path: artifacts-in/kr-app
+
+      - name: 预装 + 演示数据 + puppeteer 截图
+        shell: pwsh
+        run: ./scripts/kr-shots.ps1
+
+      - name: 上传截图产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kr-screenshots
+          path: artifacts/kr-screenshots
+          if-no-files-found: warn
+          retention-days: 7
