@@ -2,7 +2,9 @@ name: kr-build
 
 # 客户管理工作台（Krayin v2.2.8 本地化版）Windows 云机验证：
 #   build-and-smoke：下上游 v2.2.8 → 打 kr-src.patch（汉化/去品牌/SQLite/router）
-#     → composer install --no-dev → 暂存应用目录（剔除开发态）→ 随包 PHP 8.4
+#     → composer install --no-dev → 瘦身裁剪（见制作记录 §4：google 服务只留 PeopleService/Oauth2、
+#       ar-php 删 docs/examples/phar、mpdf 字体只留 DejaVu、public/fonts 清空、vendor 清扫、php 目录去工具）
+#     → 暂存应用目录（剔除开发态）→ 随包 PHP 8.4
 #     → Tauri NSIS 打包 → kr-smoke.ps1（安装/首启预装/junction/登录/CRM 主线/关窗停服）
 #   screenshots：应用目录产物 → kr-shots.ps1（预装+演示数据+puppeteer 截 5 张商品图）
 
@@ -75,6 +77,38 @@ jobs:
           if (-not (Test-Path 'vendor\autoload.php')) { throw '缺 vendor\autoload.php' }
           'composer install 通过'
 
+      - name: 应用树瘦身裁剪（依据见产品制作记录 §4.2，裁后重生类映射）
+        shell: pwsh
+        working-directory: kr-work/src
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $before = (Get-ChildItem . -Recurse -File | Measure-Object Length -Sum).Sum
+          # 1) google/apiclient-services：全仓只引用 PeopleService 与 Oauth2，其余 659 个服务删
+          $svcDir = 'vendor\google\apiclient-services\src'
+          Get-ChildItem $svcDir | Where-Object { $_.Name -notin @('PeopleService','PeopleService.php','Oauth2','Oauth2.php') } |
+              Remove-Item -Recurse -Force
+          if (-not (Test-Path "$svcDir\PeopleService.php")) { throw 'PeopleService 被误删' }
+          if (-not (Test-Path "$svcDir\Oauth2.php")) { throw 'Oauth2 被误删' }
+          # 2) ar-php：autoload 只指向 src/；docs/examples/ArPHP.phar 无代码引用（src 整留，PDF 主链路要用）
+          foreach ($p in 'vendor\khaled.alshamaa\ar-php\docs','vendor\khaled.alshamaa\ar-php\examples','vendor\khaled.alshamaa\ar-php\ArPHP.phar') {
+              Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          if (-not (Test-Path 'vendor\khaled.alshamaa\ar-php\src\Arabic.php')) { throw 'ar-php src 被误删' }
+          # 3) mpdf ttfonts：只留默认字体族 DejaVu 全系（mpdf 仅 ar/he locale 路径用；zh 走 dompdf）
+          Get-ChildItem 'vendor\mpdf\mpdf\ttfonts' -File | Where-Object { $_.Name -notlike 'DejaVu*' } | Remove-Item -Force
+          if (-not (Test-Path 'vendor\mpdf\mpdf\ttfonts\DejaVuSans.ttf')) { throw 'DejaVuSans 被误删' }
+          # 4) public/fonts：无任何代码/样式引用
+          Remove-Item 'public\fonts\*.ttf' -Force -ErrorAction SilentlyContinue
+          # 5) vendor 通用清扫：tests/docs/examples/.github
+          $names = @('tests','Tests','test','docs','examples','example','.github')
+          @(Get-ChildItem 'vendor' -Directory -Recurse -Force | Where-Object { $names -contains $_.Name }) |
+              Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          # 6) 裁后重生优化类映射（清掉已删类的残留条目）
+          composer dump-autoload --optimize --no-scripts --no-interaction
+          if ($LASTEXITCODE -ne 0) { throw 'dump-autoload 失败' }
+          $after = (Get-ChildItem . -Recurse -File | Measure-Object Length -Sum).Sum
+          "瘦身：应用树 $([math]::Round($before/1MB,1)) MB -> $([math]::Round($after/1MB,1)) MB"
+
       - name: 暂存应用目录（剔除开发态）+ 随包 PHP 8.4
         shell: pwsh
         run: |
@@ -93,7 +127,7 @@ jobs:
               $d = "kr-work\app\storage\framework\$sub"
               if (Test-Path $d) { Get-ChildItem $d -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
           }
-          [IO.File]::WriteAllText("$PWD\kr-work\app\app-version.txt", "2.2.8-1`n", (New-Object System.Text.UTF8Encoding($false)))
+          [IO.File]::WriteAllText("$PWD\kr-work\app\app-version.txt", "2.2.8-2`n", (New-Object System.Text.UTF8Encoding($false)))
           if (Test-Path 'kr-work\app\.env') { throw '.env 漏进暂存目录' }
           if (-not (Test-Path 'kr-work\app\artisan')) { throw '暂存目录缺 artisan' }
           if (-not (Test-Path 'kr-work\app\router.php')) { throw '暂存目录缺 router.php' }
@@ -102,6 +136,27 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'kr-work\app\php' | Out-Null
           Copy-Item "$phpDir\*" 'kr-work\app\php' -Recurse -Force
           if (-not (Test-Path 'kr-work\app\php\php.exe')) { throw '随包 php.exe 缺失' }
+          # 随包 PHP 瘦身（制作记录 §4.2）：setup-php 整目录含发行包 zip 本体/composer/PhpManager/
+          # phpdbg 等运行时不用的工具，全删；根目录 *.dll 是保留扩展与 php8 的依赖，整留。
+          $phpApp = 'kr-work\app\php'
+          foreach ($f in 'composer','composer.bat','composer.phar','PhpManager.zip','deplister.exe','news.txt',
+                         'phar.phar.bat','pharcommand.phar','php-cgi.exe','php-win.exe','phpdbg.exe','php8phpdbg.dll',
+                         'php8embed.lib','printf.exe','readme-redist-bins.txt','snapshot.txt','README.md',
+                         'php.ini-current','php.ini-development','php.ini-production','php.ini~orig') {
+              Remove-Item (Join-Path $phpApp $f) -Force -ErrorAction SilentlyContinue
+          }
+          Get-ChildItem $phpApp -Filter 'php-*.zip' -File | Remove-Item -Force -ErrorAction SilentlyContinue
+          foreach ($d in 'PhpManager','dev','lib') {
+              Remove-Item (Join-Path $phpApp $d) -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          # ext 只留壳 PHP_EXTS 的 14 个 + opcache（kr-shell lib.rs 定版清单）
+          $keepExt = @('php_curl.dll','php_fileinfo.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll',
+                       'php_pdo_sqlite.dll','php_sqlite3.dll','php_sodium.dll','php_xsl.dll','php_zip.dll','php_exif.dll',
+                       'php_soap.dll','php_sockets.dll','php_opcache.dll')
+          Get-ChildItem (Join-Path $phpApp 'ext') -Filter '*.dll' -File |
+              Where-Object { $keepExt -notcontains $_.Name } | Remove-Item -Force
+          $extLeft = @(Get-ChildItem (Join-Path $phpApp 'ext') -Filter '*.dll' -File).Count
+          if ($extLeft -ne 15) { throw "ext 裁剪后应剩 15 个 DLL，实际 $extLeft" }
           # 用壳的启动参数验模块齐全
           $exts = 'php_curl.dll','php_fileinfo.dll','php_gd.dll','php_intl.dll','php_mbstring.dll','php_openssl.dll','php_pdo_sqlite.dll','php_sqlite3.dll','php_sodium.dll','php_xsl.dll','php_zip.dll','php_exif.dll','php_soap.dll','php_sockets.dll'
           $phpArgs = @('-n', '-d', 'extension_dir=php\ext', '-d', 'zend_extension=php_opcache.dll', '-d', 'opcache.enable_cli=1')
