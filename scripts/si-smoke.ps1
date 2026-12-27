@@ -291,24 +291,33 @@ try {
         Log "建公司步返回状态: $($r.StatusCode)"
         $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step1.html') -Encoding UTF8
         $tok = Get-FormToken $r.Content 'onboarding'
-        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
+        Log "客户步 token 长度: $($tok.Length)"
+        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
             'onboarding[_token]' = $tok
             'onboarding[client][clientName]' = '星辉商行'
             'onboarding[client][clientEmail]' = 'client@demo.local'
             'onboarding[navigator][next]' = ''
         }
+        Log "客户步返回状态: $($r.StatusCode)"
+        $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step2.html') -Encoding UTF8
         $tok = Get-FormToken $r.Content 'onboarding'
-        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
+        Log "账单步 token 长度: $($tok.Length)"
+        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
             'onboarding[_token]' = $tok
             'onboarding[invoice][invoiceDescription]' = '网站建设服务费'
             'onboarding[invoice][invoiceAmount]' = '6800'
             'onboarding[navigator][next]' = ''
         }
+        Log "账单步返回状态: $($r.StatusCode)"
+        $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step3.html') -Encoding UTF8
         $tok = Get-FormToken $r.Content 'onboarding'
-        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
+        Log "完成步 token 长度: $($tok.Length)"
+        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
             'onboarding[_token]' = $tok
             'onboarding[navigator][finish]' = ''
         }
+        Log "完成步返回状态: $($r.StatusCode)"
+        $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step4.html') -Encoding UTF8
         $dash = Invoke-WebRequest -Uri "$base/dashboard" -WebSession $sess -TimeoutSec 30
         Assert ($dash.StatusCode -eq 200) "仪表盘返回 $($dash.StatusCode)"
         $dash.Content | Out-File -FilePath $DashPath -Encoding UTF8
