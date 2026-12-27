@@ -109,6 +109,22 @@ async function fetchJson(u) {
     const booted = !!(lastState && lastState.logoGone && lastState.text && lastState.text.length > 0);
     console.log(booted ? "PROBE_BOOTED" : "PROBE_TIMEOUT", "lastState:", JSON.stringify(lastState));
 
+    // 关掉新手导览浮窗（OnBoardingPopups 的关闭按钮带 data-test-id="close"），让截图露出表格本体
+    try {
+      const r = await send("Runtime.evaluate", {
+        expression: `(() => {
+          const el = document.querySelector('[data-test-id="close"], [data-testid="close"]');
+          if (el) { el.click(); return 'clicked'; }
+          return 'not-found';
+        })()`,
+        returnByValue: true,
+      });
+      console.log("[tour dismiss]", r.result && r.result.value);
+      await sleep(1500);
+    } catch (e) {
+      console.log("[tour dismiss err]", String(e).slice(0, 200));
+    }
+
     const shot = await send("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(outPng, Buffer.from(shot.data, "base64"));
     console.log("screenshot bytes:", fs.statSync(outPng).size);

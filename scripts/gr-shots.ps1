@@ -142,7 +142,7 @@ try {
         $script:DocId = $docId
         Log "文档已建: $docId"
         $applyFile = Join-Path $ArtifactDir 'apply.json'
-        Write-Utf8NoBom $applyFile '[["AddTable","Orders",[{"id":"Product","label":"品名","type":"Text"},{"id":"Quantity","label":"数量","type":"Numeric"},{"id":"Price","label":"单价","type":"Numeric"},{"id":"Amount","label":"金额","type":"Numeric","isFormula":true,"formula":"$Quantity * $Price"}]],["BulkAddRecord","Orders",[null,null],{"Product":["苹果","香蕉"],"Quantity":[3,5],"Price":[2.5,4]}]]'
+        Write-Utf8NoBom $applyFile '[["AddTable","Orders",[{"id":"Product","label":"品名","type":"Text"},{"id":"Quantity","label":"数量","type":"Numeric"},{"id":"Price","label":"单价","type":"Numeric"},{"id":"Amount","label":"金额","type":"Numeric","isFormula":true,"formula":"$Quantity * $Price"}]],["BulkAddRecord","Orders",[null,null],{"Product":["苹果","香蕉"],"Quantity":[3,5],"Price":[2.5,4]}],["RemoveTable","Table1"]]'
         $null = CurlJson "$base/api/docs/$docId/apply" $jar 'POST' $applyFile
         $data = CurlJson "$base/api/docs/$docId/tables/Orders/data" $jar
         $amounts = @($data.Amount)

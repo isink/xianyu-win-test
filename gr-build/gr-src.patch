@@ -1,11 +1,16 @@
 diff --git a/app/client/lib/localization.ts b/app/client/lib/localization.ts
-index 6780082..06d8b0c 100644
+index 6780082..472f138 100644
 --- a/app/client/lib/localization.ts
 +++ b/app/client/lib/localization.ts
-@@ -69,13 +69,21 @@ export function detectCurrentLang() {
+@@ -66,16 +66,25 @@ export async function setupLocale() {
+ 
+ export function detectCurrentLang() {
+   const { userLocale, supportedLngs } = getGristConfig();
++  // 本地版定版：不跟随系统/浏览器语言，无用户显式偏好时一律简体中文
++  // （用户仍可在账户设置里切换语言，那会写入 userLocale / cookie）。
    const detected = userLocale ||
      document.cookie.match(/grist_user_locale=([^;]+)/)?.[1] ||
-     window.navigator.language ||
+-    window.navigator.language ||
 -    "en";
 +    "zh-Hans";
    const supportedList = supportedLngs ?? ["en"];
@@ -49,6 +54,21 @@ index f282465..28f17c4 100644
  } catch {
    /* Do nothing. */
  }
+diff --git a/app/server/lib/MinimalLogin.ts b/app/server/lib/MinimalLogin.ts
+index fa881c7..9cc1bfa 100644
+--- a/app/server/lib/MinimalLogin.ts
++++ b/app/server/lib/MinimalLogin.ts
+@@ -58,7 +58,9 @@ export const getMinimalLoginSystem = getFallbackLoginProvider(
+ export function getDefaultProfile(): UserProfile {
+   return {
+     email: getDefaultEmail() || "you@example.com",
+-    name: "You",
++    // 本地版定版：默认用户名改中文（原硬编码 "You" 在中文界面里扎眼），
++    // 邮箱保持不变（历史数据/归属按邮箱识别）；买家可在账户设置里改名。
++    name: "本机用户",
+   };
+ }
+ 
 diff --git a/assets/locales/zh_Hans.client.json b/assets/locales/zh_Hans.client.json
 index 2efe781..b2532ce 100644
 --- a/assets/locales/zh_Hans.client.json

@@ -201,10 +201,14 @@ try {
                 ($chain -split "`n") | ForEach-Object { if ($_ -match 'HTTP/|ocation') { Log "chain: $($_.Trim())" } }
             } catch { Log "诊断失败: $($_.Exception.Message)" }
         }
-        Assert $ok '免密登录链（/signin → 工作区首页）未在 180 秒内返回 200'
-        $pageContent = Get-Content $landingFile -Raw
-        Assert ($pageContent -notmatch '(?i)getgrist|support\.getgrist') '落地页 HTML 里仍有原厂支持域名'
-        Log '免密登录链 200 且落地页无原厂支持域名'
+        $script:ChainOk = $ok
+        if ($ok) {
+            $pageContent = Get-Content $landingFile -Raw
+            Assert ($pageContent -notmatch '(?i)getgrist|support\.getgrist') '落地页 HTML 里仍有原厂支持域名'
+            Log '免密登录链 200 且落地页无原厂支持域名'
+        } else {
+            Log '免密登录链未通（结论断言延后到诊断步之后）'
+        }
         Assert (Test-Path (Join-Path $script:DataDir 'home.sqlite3')) '数据目录里没有 home.sqlite3（TYPEORM_DATABASE 未落到数据目录）'
         Log '数据目录落盘确认：home.sqlite3 在位'
     }
@@ -216,6 +220,58 @@ try {
         Assert ($null -ne $el) 'UIA 取不到主窗口'
         Log "窗口标题: '$($el.Current.Name)'"
         Save-WindowScreenshot -Hwnd $script:Hwnd -OutPath $ShotPath
+    }
+
+    Step '诊断：壳日志回收 + 同数据目录直起服务对照（仅记录，不决定成败）' {
+        foreach ($cand in @((Join-Path $env:TEMP 'biaoge-gongzuotai.log'),
+                            (Join-Path (Split-Path $script:MainExe) 'biaoge-gongzuotai.log'))) {
+            if (Test-Path $cand) {
+                Copy-Item $cand (Join-Path $ArtifactDir 'shell.log') -Force
+                Log "已回收壳日志: $cand"
+                break
+            }
+        }
+        if ($script:ChainOk) { Log '壳链路已通，跳过直起对照'; return }
+        # 杀掉壳的服务，用同一安装树 + 同一数据目录直起（对照 shots job 的起法）
+        Get-ServiceNodeProcs | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 3
+        $installDir = Split-Path $script:MainExe
+        $appRes = Join-Path $installDir 'grist-app'
+        $env:PORT = '8484'
+        $env:GRIST_HOST = '127.0.0.1'
+        $env:GRIST_DATA_DIR = $script:DataDir
+        $env:TYPEORM_DATABASE = (Join-Path $script:DataDir 'home.sqlite3')
+        $env:GRIST_IN_SERVICE = 'true'
+        $env:GRIST_SERVE_SAME_ORIGIN = 'true'
+        $env:GRIST_SANDBOX_FLAVOR = 'pyodide'
+        $env:GRIST_PYODIDE_SKIP_DENO = '1'
+        $env:GRIST_TELEMETRY_LEVEL = 'off'
+        $env:GRIST_PAGE_TITLE_SUFFIX = ' - 数据表格工作台'
+        $env:GRIST_HIDE_UI_ELEMENTS = 'supportGrist,billing,createSite,multiSite,multiAccounts,importFromAirtable,sendToDrive'
+        $env:GRIST_HELP_CENTER = 'http://127.0.0.1:8484'
+        $env:GRIST_CONTACT_SUPPORT_URL = 'http://127.0.0.1:8484'
+        $env:GRIST_WEBINARS_URL = 'http://127.0.0.1:8484'
+        $env:GRIST_HELP_US_IMPROVE_SURVEY_URL = 'http://127.0.0.1:8484'
+        $env:GRIST_SUPPORT_EMAIL = 'support@localhost'
+        $env:NODE_PATH = '_build;_build\ext;_build\stubs;ext\node_modules'
+        $proc = Start-Process -FilePath (Join-Path $appRes 'node.exe') -ArgumentList '_build\stubs\app\server\server.js' `
+            -WorkingDirectory $appRes -RedirectStandardOutput (Join-Path $ArtifactDir 'direct-server-out.log') `
+            -RedirectStandardError (Join-Path $ArtifactDir 'direct-server-err.log') -PassThru
+        Log "直起服务 PID: $($proc.Id)（数据目录沿用 $($script:DataDir)）"
+        $jar2 = Join-Path $ArtifactDir 'direct-cookies.txt'
+        $deadline = (Get-Date).AddSeconds(180)
+        $ok2 = $false
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 3
+            $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 15 -c $jar2 -b $jar2 -o NUL -w '%{http_code}' 'http://127.0.0.1:8484/signin' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $code -eq '200') { $ok2 = $true; break }
+        }
+        Log "直起对照 /signin 链结果: ok=$ok2"
+        if (-not $proc.HasExited) { taskkill /PID $proc.Id /T /F 2>&1 | Out-Null }
+    }
+
+    Step '结论断言：壳免密登录链必须通' {
+        Assert $script:ChainOk '免密登录链（/signin → 工作区首页）未在 180 秒内返回 200（诊断见上一步）'
     }
 
     Step '关主窗口后 node 服务应全部退出（超时 30s）' {
