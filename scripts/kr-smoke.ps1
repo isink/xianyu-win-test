@@ -280,7 +280,9 @@ try {
         $dbPath = Join-Path $script:AppCopy 'database\database.sqlite'
         $args = Get-PhpArgs
         $args += @($ProbePhp, ($dbPath -replace '\\', '/'))
-        $out = & $script:PhpPath @args 2>&1 | Out-String
+        # extension_dir 是相对路径，必须在应用副本目录内跑 php（同壳的运行方式）
+        Push-Location $script:AppCopy
+        try { $out = & $script:PhpPath @args 2>&1 | Out-String } finally { Pop-Location }
         Log "探针输出: $out"
         Assert ($LASTEXITCODE -eq 0) "探针失败，退出码 $LASTEXITCODE"
         $probe = $out | ConvertFrom-Json

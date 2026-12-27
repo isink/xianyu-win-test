@@ -107,7 +107,9 @@ jobs:
           $phpArgs = @('-n', '-d', 'extension_dir=php\ext', '-d', 'opcache.enable_cli=1')
           foreach ($e in $exts) { $phpArgs += @('-d', "extension=$e") }
           $phpArgs += '-m'
-          $mods = (& 'kr-work\app\php\php.exe' @phpArgs 2>&1 | Out-String)
+          # extension_dir=php\ext 是相对路径，必须在应用目录内跑（壳运行时同理，cwd=应用副本）
+          Push-Location 'kr-work\app'
+          try { $mods = (& '.\php\php.exe' @phpArgs 2>&1 | Out-String) } finally { Pop-Location }
           $mods | Out-Host
           foreach ($need in 'bcmath','ctype','curl','dom','fileinfo','gd','iconv','intl','libxml','mbstring','openssl','PDO','pdo_sqlite','SimpleXML','sodium','sqlite3','tokenizer','xml','xmlreader','xmlwriter','zip','exif','Zend OPcache') {
               if ($mods -notmatch "(?m)^$([regex]::Escape($need))\s*$") { throw "随包 PHP 缺模块: $need" }
