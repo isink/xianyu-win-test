@@ -94,9 +94,11 @@ try {
 
     Step 'CLI 预装管理员' {
         $args = Get-PhpArgs
+        $dbPath = Join-Path $ConfigDir 'db\solidinvoice.db'
         $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite',
+                   "--database-name=$dbPath",
                    '--admin-email=admin@test.local', "--admin-password=$($script:Pw)", '--locale=zh_CN',
-                   "--application-url=$Base", '--disable-telemetry')
+                   "--application-url=$Base", '--disable-telemetry', '--no-interaction')
         Push-Location $AppDir
         try { $out = & $PhpExe @args 2>&1 | Out-String } finally { Pop-Location }
         $out | Out-Host
@@ -148,7 +150,7 @@ try {
 
     Step '灌演示数据（dummy-data）' {
         $args = Get-PhpArgs
-        $args += @('bin\console', 'solidinvoice:dummy-data:load')
+        $args += @('bin\console', 'solidinvoice:dummy-data:load', '--no-interaction')
         Push-Location $AppDir
         try { $out = & $PhpExe @args 2>&1 | Out-String } finally { Pop-Location }
         $out | Out-Host

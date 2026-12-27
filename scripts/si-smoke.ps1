@@ -231,10 +231,15 @@ try {
         $env:SOLIDINVOICE_ENABLE_TELEMETRY = '0'
         $env:SOLIDINVOICE_AFFILIATE_PROGRAM_ENABLED = '0'
         $pw = 'Test1234' + [char]33
+        # 预检：核对关键 vendor 文件在安装副本里可见（PS 宽字符 API 与 PHP 各测一次）
+        $lf = Join-Path $script:AppDir 'vendor\monolog\monolog\src\Monolog\Formatter\LineFormatter.php'
+        Log "LineFormatter PS Test-Path: $(Test-Path $lf)"
+        $dbPath = Join-Path $script:ConfigDir 'db\solidinvoice.db'
         $args = Get-PhpArgs $script:AppDir
         $args += @('bin\console', 'solidinvoice:install', '--database-driver=pdo_sqlite',
+                   "--database-name=$dbPath",
                    '--admin-email=admin@test.local', "--admin-password=$pw", '--locale=zh_CN',
-                   '--application-url=http://127.0.0.1:8765', '--disable-telemetry')
+                   '--application-url=http://127.0.0.1:8765', '--disable-telemetry', '--no-interaction')
         Push-Location $script:AppDir
         try { $out = & $script:PhpPath @args 2>&1 | Out-String } finally { Pop-Location }
         $out | Out-Host
