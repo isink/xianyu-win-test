@@ -149,6 +149,9 @@ pub fn run() {
 
             let port = pick_port();
             log(&format!("chosen port: {port}"));
+            // 品牌清扫：上游默认把帮助中心/联系支持/网络研讨会/改进问卷地址与支持邮箱
+            // 指向官方域名，全部改指本机服务自身（页面配置 JSON 零原厂域名露出）
+            let local_origin = format!("http://127.0.0.1:{port}");
 
             let mut cmd = Command::new(&node_exe);
             cmd.arg("_build/stubs/app/server/server.js")
@@ -164,6 +167,11 @@ pub fn run() {
                 .env("GRIST_SANDBOX_FLAVOR", "pyodide")
                 .env("GRIST_PYODIDE_SKIP_DENO", "1")
                 .env("GRIST_TELEMETRY_LEVEL", "off")
+                .env("GRIST_HELP_CENTER", local_origin.as_str())
+                .env("GRIST_CONTACT_SUPPORT_URL", local_origin.as_str())
+                .env("GRIST_WEBINARS_URL", local_origin.as_str())
+                .env("GRIST_HELP_US_IMPROVE_SURVEY_URL", local_origin.as_str())
+                .env("GRIST_SUPPORT_EMAIL", "support@localhost")
                 .env("GRIST_PAGE_TITLE_SUFFIX", " - 数据表格工作台")
                 .env(
                     "GRIST_HIDE_UI_ELEMENTS",

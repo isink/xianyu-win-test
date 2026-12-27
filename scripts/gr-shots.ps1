@@ -70,6 +70,11 @@ try {
         $env:GRIST_SANDBOX_FLAVOR = 'pyodide'
         $env:GRIST_PYODIDE_SKIP_DENO = '1'
         $env:GRIST_TELEMETRY_LEVEL = 'off'
+        $env:GRIST_HELP_CENTER = "http://127.0.0.1:$Port"
+        $env:GRIST_CONTACT_SUPPORT_URL = "http://127.0.0.1:$Port"
+        $env:GRIST_WEBINARS_URL = "http://127.0.0.1:$Port"
+        $env:GRIST_HELP_US_IMPROVE_SURVEY_URL = "http://127.0.0.1:$Port"
+        $env:GRIST_SUPPORT_EMAIL = 'support@localhost'
         $env:GRIST_PAGE_TITLE_SUFFIX = ' - 数据表格工作台'
         $env:GRIST_HIDE_UI_ELEMENTS = 'supportGrist,billing,createSite,multiSite,multiAccounts,importFromAirtable,sendToDrive'
         $env:NODE_PATH = '_build;_build\ext;_build\stubs;ext\node_modules'
