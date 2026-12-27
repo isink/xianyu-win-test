@@ -119,9 +119,11 @@ function Wait-Http200([string]$Url, [int]$TimeoutSec) {
     # Invoke-WebRequest 在 pwsh 里对 302 直接抛错不跟随（run 8 实测）。
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     $bodyFile = Join-Path $env:TEMP ('gr-http-{0}.html' -f [guid]::NewGuid().ToString('N'))
+    $jarFile = Join-Path $env:TEMP ('gr-http-{0}.cookies' -f [guid]::NewGuid().ToString('N'))
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -o $bodyFile -w '%{http_code}' $Url 2>$null
+        # 必须带 cookie jar：/ → /signin 建会话 → 跳回首页，无 jar 会重定向成环（curl exit 47）
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -c $jarFile -b $jarFile -o $bodyFile -w '%{http_code}' $Url 2>$null
         if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
             return [pscustomobject]@{ StatusCode = 200; Content = (Get-Content $bodyFile -Raw) }
         }

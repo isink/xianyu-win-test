@@ -41,9 +41,11 @@ function Wait-Http200([string]$Url, [int]$TimeoutSec) {
     # curl.exe 跟随重定向（Invoke-WebRequest 对 302 抛错不跟随，run 8 实测）
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     $bodyFile = Join-Path $env:TEMP ('gr-http-{0}.html' -f [guid]::NewGuid().ToString('N'))
+    $jarFile = Join-Path $env:TEMP ('gr-http-{0}.cookies' -f [guid]::NewGuid().ToString('N'))
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 3
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -o $bodyFile -w '%{http_code}' $Url 2>$null
+        # 必须带 cookie jar：/ → /signin 建会话 → 跳回首页，无 jar 会重定向成环
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 15 -c $jarFile -b $jarFile -o $bodyFile -w '%{http_code}' $Url 2>$null
         if ($LASTEXITCODE -eq 0 -and $code -eq '200') {
             return [pscustomobject]@{ StatusCode = 200; Content = (Get-Content $bodyFile -Raw) }
         }
@@ -153,7 +155,7 @@ try {
         $base = "http://127.0.0.1:$Port"
         $jar = $script:Jar
         $landingFile = Join-Path $ArtifactDir 'landing-page.html'
-        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -o $landingFile -w '%{http_code}' "$base/"
+        $code = & curl.exe -s -L --max-redirs 5 --max-time 30 -b $jar -o $landingFile -w '%{http_code}' "$base/"
         Assert ($code -eq '200') "落地页链最终返回 $code"
         $landing = Get-Content $landingFile -Raw
         Assert ($landing -notmatch '(?i)getgrist') '落地页 HTML 含 getgrist'
