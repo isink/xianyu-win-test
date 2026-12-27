@@ -293,12 +293,16 @@ try {
         $tok = Get-FormToken $r.Content 'onboarding'
         $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
             'onboarding[_token]' = $tok
-            'onboarding[navigator][skip]' = ''
+            'onboarding[client][clientName]' = '星辉商行'
+            'onboarding[client][clientEmail]' = 'client@demo.local'
+            'onboarding[navigator][next]' = ''
         }
         $tok = Get-FormToken $r.Content 'onboarding'
         $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
             'onboarding[_token]' = $tok
-            'onboarding[navigator][skip]' = ''
+            'onboarding[invoice][invoiceDescription]' = '网站建设服务费'
+            'onboarding[invoice][invoiceAmount]' = '6800'
+            'onboarding[navigator][next]' = ''
         }
         $tok = Get-FormToken $r.Content 'onboarding'
         $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -Body @{
