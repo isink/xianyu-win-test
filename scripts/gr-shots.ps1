@@ -106,9 +106,9 @@ try {
         $script:ServerProc = Start-Process -FilePath $nodeExe -ArgumentList $entry `
             -WorkingDirectory $AppDir -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
         Log "服务进程 PID: $($script:ServerProc.Id)"
-        $page = Wait-Http200 "http://127.0.0.1:$Port/" 240
+        $page = Wait-Http200 "http://127.0.0.1:$Port/signin" 240
         Assert ($null -ne $page) '服务未在 240 秒内就绪（看 server 日志）'
-        Log '服务就绪，落地页 200'
+        Log '服务就绪，免密登录链 200'
     }
 
     Step '出货树 pyodide 公式引擎测试' {

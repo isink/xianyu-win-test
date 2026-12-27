@@ -182,19 +182,29 @@ try {
         Log "服务端口: $($script:Port)"
         $base = "http://127.0.0.1:$($script:Port)"
         $script:Base = $base
-        $page = Wait-Http200 "$base/" 180
-        if ($null -eq $page) {
+        # 买家真实路径 = 壳导航的 /signin 免密登录链（带 cookie jar 跟随跳回工作区首页）。
+        # 注意：匿名直取 /o/docs/ 在该版本会自重定向成环，必须先过 /signin 建会话。
+        $jar = Join-Path $ArtifactDir 'smoke-cookies.txt'
+        $landingFile = Join-Path $ArtifactDir 'landing-page.html'
+        $deadline = (Get-Date).AddSeconds(180)
+        $ok = $false
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 3
+            $code = & curl.exe --noproxy '*' -s -L --max-redirs 5 --max-time 15 -c $jar -b $jar -o $landingFile -w '%{http_code}' "$base/signin" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $code -eq '200') { $ok = $true; break }
+            Log "等待 $base/signin : curl http=$code exit=$LASTEXITCODE"
+        }
+        if (-not $ok) {
             try {
-                Log '诊断：重定向链与代理环境变量如下'
-                $chain = & curl.exe --noproxy '*' -s -L --max-redirs 10 --max-time 20 -o NUL -D - "$base/" 2>&1 | Out-String
+                Log '诊断：带 jar 的 /signin 重定向链如下'
+                $chain = & curl.exe --noproxy '*' -s -L --max-redirs 10 --max-time 20 -c $jar -b $jar -o NUL -D - "$base/signin" 2>&1 | Out-String
                 ($chain -split "`n") | ForEach-Object { if ($_ -match 'HTTP/|ocation') { Log "chain: $($_.Trim())" } }
-                Get-ChildItem env: | Where-Object { $_.Name -match '(?i)proxy' } | ForEach-Object { Log "env: $($_.Name)=$($_.Value)" }
             } catch { Log "诊断失败: $($_.Exception.Message)" }
         }
-        Assert ($null -ne $page) '落地页未在 180 秒内返回 200'
-        $page.Content | Out-File -FilePath (Join-Path $ArtifactDir 'landing-page.html') -Encoding UTF8
-        Assert ($page.Content -notmatch '(?i)getgrist|support\.getgrist') '落地页 HTML 里仍有原厂支持域名'
-        Log '落地页 200 且无原厂支持域名'
+        Assert $ok '免密登录链（/signin → 工作区首页）未在 180 秒内返回 200'
+        $pageContent = Get-Content $landingFile -Raw
+        Assert ($pageContent -notmatch '(?i)getgrist|support\.getgrist') '落地页 HTML 里仍有原厂支持域名'
+        Log '免密登录链 200 且落地页无原厂支持域名'
         Assert (Test-Path (Join-Path $script:DataDir 'home.sqlite3')) '数据目录里没有 home.sqlite3（TYPEORM_DATABASE 未落到数据目录）'
         Log '数据目录落盘确认：home.sqlite3 在位'
     }
