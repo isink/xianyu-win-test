@@ -310,14 +310,19 @@ try {
         }
         Log "账单步返回状态: $($r.StatusCode)"
         $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step3.html') -Encoding UTF8
-        $tok = Get-FormToken $r.Content 'onboarding'
-        Log "完成步 token 长度: $($tok.Length)"
-        $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
-            'onboarding[_token]' = $tok
-            'onboarding[navigator][finish]' = ''
+        # 账单步提交后流程可能直接完成（落到账单页，无后续表单）；有 token 才需要再点完成
+        if ($r.Content -match 'onboarding\[_token\]') {
+            $tok = Get-FormToken $r.Content 'onboarding'
+            Log "完成步 token 长度: $($tok.Length)"
+            $r = Invoke-WebRequest -Uri "$base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 30 -SkipHttpErrorCheck -Body @{
+                'onboarding[_token]' = $tok
+                'onboarding[navigator][finish]' = ''
+            }
+            Log "完成步返回状态: $($r.StatusCode)"
+            $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step4.html') -Encoding UTF8
+        } else {
+            Log '账单步后流程已直接完成（无就绪页）'
         }
-        Log "完成步返回状态: $($r.StatusCode)"
-        $r.Content | Out-File -FilePath (Join-Path $ArtifactDir 'onboarding-step4.html') -Encoding UTF8
         $dash = Invoke-WebRequest -Uri "$base/dashboard" -WebSession $sess -TimeoutSec 30
         Assert ($dash.StatusCode -eq 200) "仪表盘返回 $($dash.StatusCode)"
         $dash.Content | Out-File -FilePath $DashPath -Encoding UTF8

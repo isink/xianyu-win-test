@@ -137,10 +137,12 @@ try {
             'onboarding[invoice][invoiceAmount]' = '6800'
             'onboarding[navigator][next]' = ''
         }
-        $tok = Get-FormToken $r.Content 'onboarding'
-        $r = Invoke-WebRequest -Uri "$Base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 60 -Body @{
-            'onboarding[_token]' = $tok
-            'onboarding[navigator][finish]' = ''
+        if ($r.Content -match 'onboarding\[_token\]') {
+            $tok = Get-FormToken $r.Content 'onboarding'
+            $r = Invoke-WebRequest -Uri "$Base/onboarding" -Method Post -WebSession $sess -Headers $h2 -TimeoutSec 60 -Body @{
+                'onboarding[_token]' = $tok
+                'onboarding[navigator][finish]' = ''
+            }
         }
         $dash = Invoke-WebRequest -Uri "$Base/dashboard" -WebSession $sess -TimeoutSec 60
         Assert ($dash.StatusCode -eq 200) "仪表盘返回 $($dash.StatusCode)"
