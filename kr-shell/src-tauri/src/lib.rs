@@ -321,12 +321,24 @@ fn ensure_app_copy(resource_dir: &Path, app_dir: &Path, root: &Path) {
         return;
     }
     let zip_path = resource_dir.join("kr-app.zip");
-    log(&format!("extracting {} -> {}", zip_path.display(), app_dir.display()));
+    // 先用 Rust 原生 IO 把 zip 拷到数据根目录（资源路径含中文安装目录名与
+    // \\?\ 前缀，tar.exe 的 argv 会被 ANSI 转码损坏）；之后 tar 全程只用
+    // 相对 ASCII 参数 + current_dir，避开一切非 ASCII 路径传递。
+    let zip_local = root.join("kr-app.zip");
+    match std::fs::copy(&zip_path, &zip_local) {
+        Ok(n) => log(&format!("kr-app.zip copied to data root ({n} bytes)")),
+        Err(e) => {
+            log(&format!("copy kr-app.zip FAILED: {e}"));
+            return;
+        }
+    }
+    log(&format!("extracting kr-app.zip -> {}", app_dir.display()));
     let out = Command::new("tar.exe")
         .arg("-xf")
-        .arg(&zip_path)
+        .arg("kr-app.zip")
         .arg("-C")
-        .arg(app_dir)
+        .arg("app")
+        .current_dir(root)
         .output();
     match out {
         Ok(o) => {
@@ -342,6 +354,7 @@ fn ensure_app_copy(resource_dir: &Path, app_dir: &Path, root: &Path) {
     }
     if app_dir.join("artisan").exists() {
         log("app extract completed (artisan present)");
+        let _ = std::fs::remove_file(&zip_local);
     } else {
         log("WARNING: artisan missing after extract");
     }
